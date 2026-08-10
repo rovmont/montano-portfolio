@@ -2,7 +2,8 @@ export type SampleCategory =
   | "academic"
   | "business"
   | "volunteer"
-  | "formal";
+  | "formal"
+  | "certifications";
 
 export type Sample = {
   id: string;
@@ -19,6 +20,7 @@ export type Sample = {
 
 export const sampleCategories: { id: SampleCategory; label: string }[] = [
   { id: "academic", label: "Academic" },
+  { id: "certifications", label: "Certifications" },
   { id: "business", label: "Business" },
   { id: "volunteer", label: "Volunteer" },
   { id: "formal", label: "Formal" },
@@ -98,6 +100,16 @@ export const samples: Sample[] = [
     year: "2026",
     tags: ["Machine Learning", "Affective Computing", "Librosa", "Research"],
     docUrl: "/Tuning-Into-Emotion-Singing-Emotion-Recognition.pdf",
+  },
+  {
+    id: "cert-aws-ccp",
+    title: "AWS Certified Cloud Practitioner",
+    category: "certifications",
+    summary:
+      "Foundational AWS certification covering cloud concepts, core services, security, architecture, pricing, and support. Issued August 9, 2026; valid through August 9, 2029.",
+    year: "2026",
+    tags: ["AWS", "Cloud", "Certification"],
+    docUrl: "/AWS-Certified-Cloud-Practitioner.pdf",
   },
   {
     id: "vol-skk",
