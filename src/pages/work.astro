@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WorkCard from "../components/WorkCard.astro";
+import WorkModal from "../components/WorkModal.astro";
 import { sampleCategories, samplesByCategory } from "../data/samples";
 
 const visibleCategories = sampleCategories
@@ -32,32 +33,45 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
     </div>
   </div>
 
-  <div class="breakout work-sections">
+  <div class="work-sections">
     {
-      visibleCategories.map((cat, idx) => (
-        <section class="category-section" id={cat.id} data-cat-section={cat.id}>
-          <div class="spine section-inner-head">
-            <div class="stave-divider" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span>
+      visibleCategories.map((cat, idx) => {
+        const isSingle = cat.items.length === 1;
+        return (
+          <section class="category-section" id={cat.id} data-cat-section={cat.id}>
+            <div class="spine section-inner-head">
+              <div class="stave-divider" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="cat-title-row">
+                <span class="rehearsal-mark" aria-hidden="true">
+                  {rehearsalLetters[idx] ?? idx + 1}
+                </span>
+                <h2>{cat.label}</h2>
+                <span class="cat-count">{cat.items.length}</span>
+              </div>
             </div>
-            <div class="cat-title-row">
-              <span class="rehearsal-mark" aria-hidden="true">
-                {rehearsalLetters[idx] ?? idx + 1}
-              </span>
-              <h2>{cat.label}</h2>
-              <span class="cat-count">{cat.items.length}</span>
-            </div>
-          </div>
 
-          <div class="work-grid">
-            {cat.items.map((sample) => (
-              <WorkCard sample={sample} />
-            ))}
-          </div>
-        </section>
-      ))
+            {isSingle ? (
+              <div class="spine single-card-wrap">
+                <WorkCard sample={cat.items[0]} featured />
+              </div>
+            ) : (
+              <div class="work-grid-wrap">
+                <div class="work-grid">
+                  {cat.items.map((sample) => (
+                    <WorkCard sample={sample} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })
     }
   </div>
+
+  <WorkModal />
 </BaseLayout>
 
 <script>
@@ -100,7 +114,7 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
   }
 
   .work-sections {
-    padding-bottom: 24px;
+    padding-bottom: 28px;
   }
 
   .category-section {
@@ -133,9 +147,39 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
     font-variant-numeric: tabular-nums;
   }
 
+  .single-card-wrap {
+    /* Aligned cleanly to the 680px editorial spine directly under its section header */
+  }
+
+  .work-grid-wrap {
+    width: min(100% - 40px, 840px);
+    margin-inline: auto;
+  }
+
   .work-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
+  }
+
+  /* Center an odd final card cleanly instead of leaving it stranded on the left */
+  .work-grid > :global(.work-card:last-child:nth-child(odd)) {
+    grid-column: 1 / -1;
+    width: min(100%, 410px);
+    justify-self: center;
+  }
+
+  @media (max-width: 720px) {
+    .work-grid-wrap {
+      width: min(100% - 40px, var(--spine));
+    }
+
+    .work-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .work-grid > :global(.work-card:last-child:nth-child(odd)) {
+      width: 100%;
+    }
   }
 </style>

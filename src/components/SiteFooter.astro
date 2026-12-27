@@ -39,15 +39,28 @@ const year = new Date().getFullYear();
           <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer">LinkedIn</a>
         </nav>
 
-        <button
-          class="top-btn"
-          id="backToTopBtn"
-          type="button"
-          aria-label="Back to top"
-          title="Back to top"
-        >
-          <Icon name="arrow-up" tone="blue" />
-        </button>
+        <div class="footer-controls">
+          <button
+            class="top-btn fireworks-btn"
+            id="fireworksToggleBtn"
+            type="button"
+            aria-label="Pause ambient fireworks"
+            aria-pressed="true"
+            title="Toggle ambient fireworks"
+          >
+            <Icon name="sparkle" tone="green" />
+          </button>
+
+          <button
+            class="top-btn"
+            id="backToTopBtn"
+            type="button"
+            aria-label="Back to top"
+            title="Back to top"
+          >
+            <Icon name="arrow-up" tone="blue" />
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -57,6 +70,7 @@ const year = new Date().getFullYear();
   const copyBtn = document.getElementById("copyEmailBtn");
   const copyFeedback = document.getElementById("copyFeedback");
   const topBtn = document.getElementById("backToTopBtn");
+  const fwBtn = document.getElementById("fireworksToggleBtn");
 
   copyBtn?.addEventListener("click", () => {
     const email = copyBtn.getAttribute("data-email") ?? "";
@@ -68,6 +82,17 @@ const year = new Date().getFullYear();
 
   topBtn?.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  fwBtn?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("portfolio:toggle-fireworks"));
+  });
+
+  window.addEventListener("portfolio:fireworks-state", (e) => {
+    const on = Boolean((e as CustomEvent<boolean>).detail);
+    fwBtn?.setAttribute("aria-pressed", String(on));
+    fwBtn?.setAttribute("aria-label", on ? "Pause ambient fireworks" : "Resume ambient fireworks");
+    fwBtn?.classList.toggle("paused", !on);
   });
 </script>
 
@@ -158,6 +183,12 @@ const year = new Date().getFullYear();
     transition: color 160ms var(--ease-out);
   }
 
+  .footer-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .top-btn {
     appearance: none;
     width: 40px;
@@ -174,7 +205,12 @@ const year = new Date().getFullYear();
     transition:
       background-color 160ms var(--ease-out),
       border-color 160ms var(--ease-out),
+      opacity 160ms var(--ease-out),
       transform 140ms var(--ease-out);
+  }
+
+  .fireworks-btn.paused {
+    opacity: 0.45;
   }
 
   .top-btn:active {

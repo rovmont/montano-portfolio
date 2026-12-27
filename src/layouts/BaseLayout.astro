@@ -1,6 +1,7 @@
 ---
 import SiteNav from "../components/SiteNav.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import AmbientFireworks from "../components/AmbientFireworks.astro";
 import { profile } from "../data/profile";
 import { withBase } from "../utils/paths";
 import "../styles/global.css";
@@ -48,6 +49,7 @@ const fontUrl = withBase("/fonts/newsreader-latin.woff2");
     </script>
   </head>
   <body>
+    <AmbientFireworks />
     <div class="page-shell">
       <SiteNav />
       <main class="page-main">

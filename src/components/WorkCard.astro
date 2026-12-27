@@ -8,9 +8,10 @@ import { withBase } from "../utils/paths";
 interface Props {
   sample: Sample;
   compact?: boolean;
+  featured?: boolean;
 }
 
-const { sample, compact = false } = Astro.props;
+const { sample, compact = false, featured = false } = Astro.props;
 const categoryLabel =
   sampleCategories.find((c) => c.id === sample.category)?.label ?? sample.category;
 const docHref = sample.docUrl ? withBase(sample.docUrl) : undefined;
@@ -27,9 +28,22 @@ const groupTag =
 ---
 
 <article
-  class:list={["work-card", { compact }]}
+  class:list={["work-card", { compact, featured }]}
+  data-work-card
   data-category={sample.category}
   data-group={groupTag}
+  data-title={sample.title}
+  data-year={sample.year}
+  data-category-label={categoryLabel}
+  data-summary={sample.summary}
+  data-tags={JSON.stringify(sample.tags)}
+  data-url={sample.url ?? ""}
+  data-repo-url={sample.repoUrl ?? ""}
+  data-doc-url={docHref ?? ""}
+  data-green={String(isGreenDomain)}
+  role="button"
+  tabindex="0"
+  aria-label={`${sample.title} (${sample.year}). Click to view project details.`}
 >
   <WorkThumbnail sample={sample} />
 
@@ -88,6 +102,12 @@ const groupTag =
             <span>PDF</span>
           </a>
         )}
+        {!sample.url && !sample.repoUrl && !docHref && (
+          <span class="work-action subtle">
+            <span>Details</span>
+            <Icon name="arrow-up-right" tone={isGreenDomain ? "green" : "blue"} />
+          </span>
+        )}
       </div>
     </div>
   </div>
@@ -103,6 +123,7 @@ const groupTag =
     display: flex;
     flex-direction: column;
     height: 100%;
+    cursor: pointer;
     transition:
       transform 220ms var(--ease-out),
       border-color 200ms var(--ease-out),
@@ -110,16 +131,30 @@ const groupTag =
   }
 
   .work-card.compact {
-    flex: 0 0 min(352px, 84vw);
+    flex: 0 0 min(336px, 82vw);
     scroll-snap-align: start;
     height: auto;
   }
 
+  /* Horizontal single-item feature layout (for 1-card categories on /work) */
+  .work-card.featured {
+    display: grid;
+    grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+    height: auto;
+  }
+
+  .work-card.featured :global(.work-thumb) {
+    height: 100%;
+    min-height: 196px;
+    border-bottom: 0;
+    border-right: 1px solid var(--rule);
+  }
+
   .work-body {
-    padding: 15px 17px 16px;
+    padding: 16px 18px 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     flex: 1;
   }
 
@@ -148,14 +183,15 @@ const groupTag =
     font-size: 0.9rem;
     line-height: 1.56;
     color: var(--ink-muted);
-    flex: 1;
   }
 
+  /* Prevent Safari from leaking a 4th line under -webkit-line-clamp when flex-grown */
   .work-card.compact .work-summary {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    flex: 0 0 auto;
   }
 
   .work-foot {
@@ -195,6 +231,10 @@ const groupTag =
     transition: color 150ms var(--ease-out);
   }
 
+  .work-action.subtle {
+    color: var(--ink-muted);
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .work-card:hover {
       transform: translateY(-3px);
@@ -204,6 +244,19 @@ const groupTag =
 
     .work-action:hover {
       color: var(--blue-strong);
+    }
+  }
+
+  @media (max-width: 660px) {
+    .work-card.featured {
+      grid-template-columns: 1fr;
+    }
+
+    .work-card.featured :global(.work-thumb) {
+      height: 176px;
+      min-height: 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--rule);
     }
   }
 </style>

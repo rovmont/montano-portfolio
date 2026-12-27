@@ -1,10 +1,10 @@
 ---
 import Icon from "./Icon.astro";
 import InteractiveStaff from "./InteractiveStaff.astro";
+import PortraitStack from "./PortraitStack.astro";
 import { profile } from "../data/profile";
 import { withBase } from "../utils/paths";
 
-const portraitSrc = withBase("/rovin-portrait.png");
 const resumeHref = withBase(profile.resumePdfPath);
 ---
 
@@ -79,21 +79,8 @@ const resumeHref = withBase(profile.resumePdfPath);
       </div>
     </div>
 
-    <div class="portrait-wrap">
-      <div class="portrait-card">
-        <img
-          src={portraitSrc}
-          alt="Portrait of Rovin Niño Montaño"
-          width="682"
-          height="1024"
-          loading="eager"
-          fetchpriority="high"
-        />
-      </div>
-      <p class="portrait-caption">
-        <Icon name="map-pin" tone="green" />
-        <span>{profile.location}</span>
-      </p>
+    <div class="portrait-col">
+      <PortraitStack />
     </div>
   </div>
 
@@ -108,9 +95,9 @@ const resumeHref = withBase(profile.resumePdfPath);
 
   .overture-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 160px;
-    gap: 32px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 36px;
+    align-items: center;
   }
 
   .hero-name {
@@ -125,7 +112,7 @@ const resumeHref = withBase(profile.resumePdfPath);
     font-size: 1.01rem;
     line-height: 1.68;
     color: var(--ink-muted);
-    max-width: 54ch;
+    max-width: 52ch;
     margin-bottom: 24px;
   }
 
@@ -148,56 +135,22 @@ const resumeHref = withBase(profile.resumePdfPath);
     margin-left: 2px;
   }
 
-  .portrait-card {
-    width: 160px;
-    aspect-ratio: 4 / 5;
-    border-radius: 16px;
-    padding: 5px;
-    background: var(--surface);
-    border: 1px solid var(--rule-strong);
-    box-shadow: var(--card-shadow);
-  }
-
-  .portrait-card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 30%;
-    border-radius: 11px;
-  }
-
-  .portrait-caption {
-    margin-top: 9px;
-    font-size: 0.78rem;
-    color: var(--ink-faint);
+  .portrait-col {
     display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 5px;
+    align-items: center;
   }
 
-  @media (max-width: 680px) {
+  @media (max-width: 720px) {
     .overture-grid {
       grid-template-columns: 1fr;
-      gap: 20px;
+      gap: 26px;
     }
 
-    .portrait-wrap {
+    .portrait-col {
       order: -1;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .portrait-card {
-      width: 82px;
-      aspect-ratio: 1 / 1;
-      border-radius: 14px;
-    }
-
-    .portrait-caption {
-      margin-top: 0;
       justify-content: flex-start;
+      padding-left: 8px;
     }
   }
 </style>

@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroIntro from "../components/HeroIntro.astro";
 import WorkCard from "../components/WorkCard.astro";
+import WorkModal from "../components/WorkModal.astro";
 import ExperienceAccordion from "../components/ExperienceAccordion.astro";
 import WritingFolio from "../components/WritingFolio.astro";
 import Icon from "../components/Icon.astro";
@@ -26,7 +27,7 @@ const featuredWork = featuredIds
 <BaseLayout title="Home" description={profile.tagline}>
   <HeroIntro />
 
-  <!-- Movement [A] — Selected Work (wide horizontal breakout like jansencadorna.com) -->
+  <!-- Movement [A] — Selected Work (centered framed breakout with comfortable L/R padding) -->
   <section class="work-movement" id="work">
     <div class="spine">
       <div class="stave-divider" aria-hidden="true">
@@ -48,16 +49,39 @@ const featuredWork = featuredIds
         </a>
       </div>
 
-      <div class="filter-row" role="tablist" aria-label="Filter selected work">
-        <button class="pill-btn active" type="button" data-work-filter="all">All</button>
-        <button class="pill-btn" type="button" data-work-filter="systems">Systems</button>
-        <button class="pill-btn" type="button" data-work-filter="research">Research</button>
-        <button class="pill-btn" type="button" data-work-filter="community">Community</button>
+      <div class="work-controls">
+        <div class="filter-row" role="tablist" aria-label="Filter selected work">
+          <button class="pill-btn active" type="button" data-work-filter="all">All</button>
+          <button class="pill-btn" type="button" data-work-filter="systems">Systems</button>
+          <button class="pill-btn" type="button" data-work-filter="research">Research</button>
+          <button class="pill-btn" type="button" data-work-filter="community">Community</button>
+        </div>
+
+        <div class="carousel-arrows" aria-label="Scroll selected work">
+          <button
+            class="arrow-btn"
+            id="workPrevBtn"
+            type="button"
+            aria-label="Scroll projects left"
+          >
+            <Icon name="arrow-left" tone="blue" />
+          </button>
+          <button
+            class="arrow-btn"
+            id="workNextBtn"
+            type="button"
+            aria-label="Scroll projects right"
+          >
+            <Icon name="arrow-right" tone="blue" />
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="work-strip" id="workStrip">
-      {featuredWork.map((sample) => <WorkCard sample={sample} compact />)}
+    <div class="work-carousel-frame">
+      <div class="work-strip" id="workStrip">
+        {featuredWork.map((sample) => <WorkCard sample={sample} compact />)}
+      </div>
     </div>
   </section>
 
@@ -66,20 +90,37 @@ const featuredWork = featuredIds
 
   <!-- Movement [C] — Writing & Singing (links straight into full /creative/[slug] posts) -->
   <WritingFolio />
+
+  <WorkModal />
 </BaseLayout>
 
 <script>
+  const strip = document.getElementById("workStrip");
+  const prevBtn = document.getElementById("workPrevBtn") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("workNextBtn") as HTMLButtonElement | null;
   const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-work-filter]"));
   const cards = Array.from(document.querySelectorAll<HTMLElement>("#workStrip .work-card"));
+
+  function syncArrows() {
+    if (!strip || !prevBtn || !nextBtn) return;
+    const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    prevBtn.disabled = strip.scrollLeft <= 4;
+    nextBtn.disabled = strip.scrollLeft >= maxScroll - 4;
+  }
 
   function applyWorkFilter(group: string) {
     filterBtns.forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.workFilter === group);
     });
+    let visibleCount = 0;
     cards.forEach((card) => {
       const show = group === "all" || card.dataset.group === group;
       card.style.display = show ? "" : "none";
+      if (show) visibleCount += 1;
     });
+    strip?.classList.toggle("is-centered", visibleCount <= 2);
+    if (strip) strip.scrollTo({ left: 0, behavior: "smooth" });
+    window.requestAnimationFrame(syncArrows);
   }
 
   filterBtns.forEach((btn) => {
@@ -87,6 +128,18 @@ const featuredWork = featuredIds
       applyWorkFilter(btn.dataset.workFilter ?? "all");
     });
   });
+
+  prevBtn?.addEventListener("click", () => {
+    strip?.scrollBy({ left: -360, behavior: "smooth" });
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    strip?.scrollBy({ left: 360, behavior: "smooth" });
+  });
+
+  strip?.addEventListener("scroll", syncArrows, { passive: true });
+  window.addEventListener("resize", syncArrows, { passive: true });
+  syncArrows();
 
   window.addEventListener("portfolio:filter-work", (e) => {
     const group = (e as CustomEvent<string>).detail;
@@ -124,21 +177,98 @@ const featuredWork = featuredIds
     margin-top: 4px;
   }
 
+  .work-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
   .filter-row {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    margin-bottom: 18px;
+  }
+
+  .carousel-arrows {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .arrow-btn {
+    appearance: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid var(--rule-strong);
+    background: var(--surface);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.96rem;
+    transition:
+      background-color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      opacity 160ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+
+  .arrow-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .arrow-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+  }
+
+  /* Centered framed carousel container with generous left & right breathing room */
+  .work-carousel-frame {
+    width: min(100% - 40px, 1080px);
+    margin-inline: auto;
+    position: relative;
   }
 
   .work-strip {
     display: flex;
-    gap: 18px;
+    gap: 20px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    padding: 6px max(20px, calc((100vw - var(--spine)) / 2)) 20px;
+    scroll-padding-inline: 24px;
+    padding: 8px 24px 20px;
     scrollbar-width: thin;
     scrollbar-color: var(--rule-strong) transparent;
+  }
+
+  .work-strip.is-centered {
+    justify-content: center;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .arrow-btn:hover:not(:disabled) {
+      border-color: var(--blue-border);
+      background: var(--blue-soft);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .work-carousel-frame {
+      width: 100%;
+    }
+
+    .work-strip {
+      scroll-padding-inline: 20px;
+      padding: 6px 20px 18px;
+    }
+
+    .carousel-arrows {
+      display: none;
+    }
   }
 </style>
