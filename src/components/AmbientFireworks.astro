@@ -170,10 +170,10 @@
       const marginW = (w - spineHalf * 2) / 2;
 
       if (marginW >= 115) {
-        const safePad = 36;
-        const maxRadius = Math.min(82, Math.max(42, (marginW - safePad * 1.4) * 0.48));
-        const minSpan = safePad + maxRadius * 0.55;
-        const maxSpan = marginW - maxRadius * 0.72;
+        const safePad = 30;
+        const maxRadius = Math.min(110, Math.max(54, (marginW - safePad * 1.2) * 0.54));
+        const minSpan = safePad + maxRadius * 0.52;
+        const maxSpan = marginW - maxRadius * 0.68;
         const offset =
           maxSpan > minSpan ? minSpan + Math.random() * (maxSpan - minSpan) : marginW * 0.5;
         const x = side === "left" ? offset : w - offset;
@@ -181,10 +181,10 @@
         return { x, targetY, maxRadius };
       }
 
-      const edgeOffset = Math.max(38, w * 0.14);
+      const edgeOffset = Math.max(40, w * 0.15);
       const x = side === "left" ? edgeOffset : w - edgeOffset;
-      const targetY = Math.min(132, h * 0.15) + Math.random() * 30;
-      return { x, targetY, maxRadius: 42 };
+      const targetY = Math.min(136, h * 0.16) + Math.random() * 32;
+      return { x, targetY, maxRadius: 52 };
     }
 
     function clearOpeningTimers() {
@@ -194,8 +194,8 @@
 
     /**
      * Launch 4 sequential paired fireworks (simultaneous Left & Right):
-     *   Left (vertical zigzag):  H, N, Y, !
-     *   Right (vertical zigzag): 2, 0, 2, 7
+     *   Left (vertical zigzag, left-to-right):  H (L), N (R), Y (L), ! (R)
+     *   Right (vertical zigzag, left-to-right): 2 (L), 0 (R), 2 (L), 7 (R)
      * All 8 letters share a synchronized holdUntil timestamp so the entire
      * "HNY!" and "2027" display stays clearly visible together before drifting away.
      */
@@ -206,21 +206,19 @@
       const marginW = (w - spineHalf * 2) / 2;
       const hasWideMargins = marginW >= 145;
 
-      // Sizing & zigzag geometry with intentional slight vertical overlap
+      // Larger, bolder glyph scale with intentional slight vertical overlap
       const cell = hasWideMargins
-        ? Math.min(14.5, Math.max(9.5, marginW * 0.042))
-        : Math.min(8.5, Math.max(6.2, w * 0.018));
+        ? Math.min(18.5, Math.max(11.5, marginW * 0.054))
+        : Math.min(10.5, Math.max(7.2, w * 0.022));
 
-      // Visual height of a 5-row glyph including note stems is ~5.6 * cell;
-      // stepping by ~4.45 * cell creates a crisp vertical height overlap without muddying shapes
-      const stepY = cell * 4.55;
+      const stepY = cell * 4.45;
       const topY = hasWideMargins
-        ? Math.max(125, Math.min(185, h * 0.19))
-        : Math.max(108, Math.min(140, h * 0.15));
+        ? Math.max(132, Math.min(190, h * 0.19))
+        : Math.max(110, Math.min(144, h * 0.15));
 
-      const leftBaseX = hasWideMargins ? marginW * 0.5 : Math.max(46, w * 0.17);
-      const rightBaseX = hasWideMargins ? w - marginW * 0.5 : Math.min(w - 46, w * 0.83);
-      const zigX = hasWideMargins ? Math.min(54, Math.max(24, marginW * 0.15)) : Math.min(16, w * 0.04);
+      const leftBaseX = hasWideMargins ? marginW * 0.48 : Math.max(48, w * 0.18);
+      const rightBaseX = hasWideMargins ? w - marginW * 0.48 : Math.min(w - 48, w * 0.82);
+      const zigX = hasWideMargins ? Math.min(64, Math.max(28, marginW * 0.165)) : Math.min(18, w * 0.046);
 
       const pairs: {
         leftChar: string;
@@ -238,17 +236,17 @@
       const pairIntervalMs = 460;
       const climbFrames = 36;
       const startNow = performance.now();
-      // Last pair launches at ~1380ms, bursts at ~2000ms, locks by ~2350ms ->
-      // hold all 8 letters clearly until ~4950ms (~2.6s full display together)
-      const sharedHoldUntil = startNow + 4950;
+      const sharedHoldUntil = startNow + 5100;
       const startY = h + 10;
 
       pairs.forEach((pair, idx) => {
         const delay = idx * pairIntervalMs;
         const targetY = topY + idx * stepY;
+        // Both sides use +zigSign so both HNY! and 2027 read naturally left -> right:
+        //   H (left) / N (right) / Y (left) / ! (right)
+        //   2 (left) / 0 (right) / 2 (left) / 7 (right)
         const leftX = leftBaseX + pair.zigSign * zigX;
-        // Mirrored zigzag on the right side for visual symmetry
-        const rightX = rightBaseX - pair.zigSign * zigX;
+        const rightX = rightBaseX + pair.zigSign * zigX;
 
         const timerId = window.setTimeout(() => {
           if (!running || document.hidden) return;
@@ -389,9 +387,9 @@
             y: r.y + (Math.random() - 0.5) * 8,
             vx: 0,
             vy: 0,
-            alpha: dark ? 0.96 : 0.86,
+            alpha: dark ? 0.96 : 0.88,
             decay: 0.011 + Math.random() * 0.004,
-            size: Math.min(7.6, Math.max(5.2, cell * 0.56)),
+            size: Math.min(9.4, Math.max(6.2, cell * 0.58)),
             rot: (Math.random() - 0.5) * 0.24,
             vrot: (Math.random() - 0.5) * 0.012,
             theme: r.theme, // Single color matching the rocket trigger
@@ -406,17 +404,17 @@
       }
 
       // Crisp matching single-color spark ring at detonation
-      for (let i = 0; i < 8; i++) {
-        const angle = (Math.PI * 2 * i) / 8;
-        const speed = 1.2 + Math.random() * 0.9;
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10;
+        const speed = 1.4 + Math.random() * 1.1;
         particles.push({
           x: r.x,
           y: r.y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           alpha: dark ? 0.85 : 0.65,
-          decay: 0.022 + Math.random() * 0.008,
-          size: 2.0 + Math.random() * 1.1,
+          decay: 0.021 + Math.random() * 0.008,
+          size: 2.3 + Math.random() * 1.2,
           rot: 0,
           vrot: 0,
           theme: r.theme,
@@ -433,19 +431,19 @@
       flashes.push({
         x: r.x,
         y: r.y,
-        radius: 6,
-        maxRadius: Math.min(64, r.maxBurstRadius * 0.88),
-        alpha: dark ? 0.44 : 0.3,
+        radius: 8,
+        maxRadius: Math.min(86, r.maxBurstRadius * 0.95),
+        alpha: dark ? 0.48 : 0.34,
         color: r.theme.glow,
       });
 
-      const speedCap = Math.max(1.15, r.maxBurstRadius / 34);
-      const count = 16 + Math.floor(Math.random() * 6);
+      const speedCap = Math.max(1.35, r.maxBurstRadius / 30);
+      const count = 20 + Math.floor(Math.random() * 6);
       const burstTheme = Math.random();
 
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
-        const speed = (0.55 + Math.random() * 0.55) * speedCap;
+        const speed = (0.58 + Math.random() * 0.58) * speedCap;
 
         let kind: ShapeKind = "spark";
         if (i % 2 === 0) {
@@ -463,30 +461,30 @@
           x: r.x,
           y: r.y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.3,
-          alpha: dark ? 0.9 : 0.7,
-          decay: kind === "spark" ? 0.013 + Math.random() * 0.006 : 0.0075 + Math.random() * 0.004,
-          size: kind === "spark" ? 2.1 + Math.random() * 1.4 : 7.8 + Math.random() * 2.8,
+          vy: Math.sin(angle) * speed - 0.35,
+          alpha: dark ? 0.92 : 0.74,
+          decay: kind === "spark" ? 0.012 + Math.random() * 0.005 : 0.007 + Math.random() * 0.0038,
+          size: kind === "spark" ? 2.5 + Math.random() * 1.6 : 9.4 + Math.random() * 3.4,
           rot: (Math.random() - 0.5) * 0.7,
           vrot: (Math.random() - 0.5) * 0.024,
           theme: r.theme,
           kind,
           gravity: 0.028,
-          drag: 0.976,
+          drag: 0.978,
         });
       }
 
-      for (let j = 0; j < 8; j++) {
-        const angle = (Math.PI * 2 * j) / 8 + Math.random() * 0.3;
-        const speed = (0.28 + Math.random() * 0.35) * speedCap;
+      for (let j = 0; j < 10; j++) {
+        const angle = (Math.PI * 2 * j) / 10 + Math.random() * 0.3;
+        const speed = (0.3 + Math.random() * 0.38) * speedCap;
         particles.push({
           x: r.x,
           y: r.y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          alpha: dark ? 0.92 : 0.72,
-          decay: 0.018 + Math.random() * 0.008,
-          size: 1.9 + Math.random() * 1.2,
+          alpha: dark ? 0.94 : 0.75,
+          decay: 0.017 + Math.random() * 0.007,
+          size: 2.3 + Math.random() * 1.3,
           rot: 0,
           vrot: 0,
           theme: r.theme,
