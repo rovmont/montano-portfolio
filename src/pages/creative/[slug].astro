@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PostNav from "../../components/PostNav.astro";
+import Icon from "../../components/Icon.astro";
 import {
   creativePosts,
   formatCreativeDate,
@@ -24,28 +25,51 @@ if (!post) {
 
 const { previous, next } = getAdjacentCreativePosts(post.slug);
 const paragraphs = post.body?.split(/\n\n+/).filter(Boolean) ?? [];
+const kindLabel = post.kind.charAt(0).toUpperCase() + post.kind.slice(1);
+const isEssay = post.kind === "essay";
 ---
 
 <BaseLayout title={post.title} description={post.description}>
-  <article class="container post">
-    <header class="post-header animate-in">
-      <a class="back" href={withBase("/creative")}>← All creative work</a>
-      <span class:list={["kind", post.kind]}>{post.kind}</span>
+  <article class="spine post-article">
+    <header class="post-header">
+      <a class="back-link" href={withBase("/creative")}>
+        <Icon name="arrow-left" tone="blue" />
+        <span>All creative work</span>
+      </a>
+
+      <div class="post-meta-bar">
+        <span class:list={["kind-pill", { essay: isEssay }]}>
+          <Icon name={isEssay ? "book-open-text" : "feather"} tone={isEssay ? "blue" : "green"} />
+          <span>{kindLabel}</span>
+        </span>
+        <time datetime={post.date}>{formatCreativeDate(post.date)}</time>
+        <button class="copy-link-btn" id="copyPostLinkBtn" type="button">
+          <Icon name="copy" tone="blue" />
+          <span id="copyPostLinkText">Copy link</span>
+        </button>
+      </div>
+
       <h1>{post.title}</h1>
       <p class="dek">{post.description}</p>
-      <time datetime={post.date}>{formatCreativeDate(post.date)}</time>
     </header>
 
-    <div class="post-body glass-strong animate-in delay-1">
+    <div class="stave-divider" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="post-body">
       {
         post.kind === "anthology" && post.entries ? (
           <div class="anthology">
             {post.entries.map((entry) => (
               <section class="entry">
                 <h2>{entry.title}</h2>
-                {entry.body.split(/\n\n+/).filter(Boolean).map((para) => (
-                  <p>{para}</p>
-                ))}
+                {entry.body
+                  .split(/\n\n+/)
+                  .filter(Boolean)
+                  .map((para) => (
+                    <p>{para}</p>
+                  ))}
               </section>
             ))}
           </div>
@@ -59,75 +83,120 @@ const paragraphs = post.body?.split(/\n\n+/).filter(Boolean) ?? [];
   </article>
 </BaseLayout>
 
+<script>
+  const btn = document.getElementById("copyPostLinkBtn");
+  const txt = document.getElementById("copyPostLinkText");
+  btn?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+    if (txt) {
+      txt.textContent = "Copied";
+      window.setTimeout(() => {
+        txt.textContent = "Copy link";
+      }, 1600);
+    }
+  });
+</script>
+
 <style>
-  .post {
-    max-width: 44rem;
+  .post-article {
+    padding-top: clamp(22px, 4vh, 44px);
+    padding-bottom: 24px;
   }
 
-  .post-header {
-    margin-bottom: 1.75rem;
-  }
-
-  .back {
-    display: inline-block;
-    font-size: 0.9rem;
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
     font-weight: 500;
-    color: var(--blue-600);
-    margin-bottom: 1.25rem;
+    color: var(--blue);
+    margin-bottom: 22px;
+    padding: 4px 0;
+    transition: color 150ms var(--ease-out);
   }
 
-  .back:hover {
-    color: var(--ink);
+  .post-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    font-size: 0.82rem;
   }
 
-  .kind {
-    display: inline-block;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 0.3rem 0.65rem;
+  .kind-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
     border-radius: 999px;
-    margin-bottom: 0.85rem;
-    background: rgba(245, 233, 184, 0.55);
-    color: #8a7320;
+    font-weight: 500;
+    background: var(--green-soft);
+    color: var(--green-strong);
   }
 
-  .kind.essay {
-    background: rgba(143, 196, 230, 0.4);
-    color: var(--blue-600);
-  }
-
-  .kind.anthology {
-    background: rgba(168, 201, 160, 0.45);
-    color: #3d6a36;
-  }
-
-  h1 {
-    font-size: clamp(2rem, 4.5vw, 2.85rem);
-    margin-bottom: 0.75rem;
-  }
-
-  .dek {
-    font-size: 1.08rem;
-    margin-bottom: 0.85rem;
-    max-width: 38rem;
+  .kind-pill.essay {
+    background: var(--blue-soft);
+    color: var(--blue-strong);
   }
 
   time {
-    font-size: 0.92rem;
-    color: var(--ink-soft);
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .copy-link-btn {
+    appearance: none;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .copy-link-btn:active {
+    transform: scale(0.97);
+  }
+
+  h1 {
+    font-size: clamp(2rem, 4.6vw, 2.95rem);
+    line-height: 1.1;
+    margin-bottom: 14px;
+  }
+
+  .dek {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.1rem;
+    line-height: 1.56;
+    color: var(--ink-secondary);
+    max-width: 56ch;
+    margin-bottom: 26px;
   }
 
   .post-body {
-    padding: 1.75rem 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    padding: clamp(22px, 4vw, 38px);
+    box-shadow: var(--card-shadow);
   }
 
   .post-body p {
-    font-size: 1.05rem;
-    line-height: 1.75;
-    color: var(--ink-muted);
-    margin-bottom: 1.15rem;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    line-height: 1.84;
+    color: var(--ink-secondary);
+    margin-bottom: 1.25em;
   }
 
   .post-body p:last-child {
@@ -135,9 +204,9 @@ const paragraphs = post.body?.split(/\n\n+/).filter(Boolean) ?? [];
   }
 
   .entry {
-    padding-bottom: 2rem;
-    margin-bottom: 2rem;
-    border-bottom: 1px solid rgba(74, 150, 196, 0.18);
+    padding-bottom: 28px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--rule);
   }
 
   .entry:last-child {
@@ -147,14 +216,19 @@ const paragraphs = post.body?.split(/\n\n+/).filter(Boolean) ?? [];
   }
 
   .entry h2 {
-    font-size: 1.15rem;
-    color: var(--blue-600);
-    margin-bottom: 1rem;
+    font-size: 1.2rem;
+    color: var(--blue);
+    margin-bottom: 14px;
   }
 
-  @media (min-width: 720px) {
-    .post-body {
-      padding: 2.25rem 2rem;
+  @media (hover: hover) and (pointer: fine) {
+    .back-link:hover {
+      color: var(--blue-strong);
+    }
+
+    .copy-link-btn:hover {
+      border-color: var(--blue-border);
+      color: var(--blue-strong);
     }
   }
 </style>

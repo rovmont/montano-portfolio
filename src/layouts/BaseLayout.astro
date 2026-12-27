@@ -1,6 +1,7 @@
 ---
 import SiteNav from "../components/SiteNav.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import { profile } from "../data/profile";
 import { withBase } from "../utils/paths";
 import "../styles/global.css";
 
@@ -9,8 +10,9 @@ interface Props {
   description?: string;
 }
 
-const { title, description = "Portfolio of Rovin Montano." } = Astro.props;
-const fullTitle = title === "Home" ? "Rovin Montano" : `${title} · Rovin Montano`;
+const { title, description = profile.tagline } = Astro.props;
+const fullTitle = title === "Home" ? profile.name : `${title} · ${profile.name}`;
+const fontUrl = withBase("/fonts/newsreader-latin.woff2");
 ---
 
 <!doctype html>
@@ -21,7 +23,29 @@ const fullTitle = title === "Home" ? "Rovin Montano" : `${title} · Rovin Montan
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
+    <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
     <title>{fullTitle}</title>
+    <style set:html={`
+      @font-face {
+        font-family: "Newsreader";
+        src: url("${fontUrl}") format("woff2");
+        font-weight: 300 700;
+        font-style: normal;
+        font-display: swap;
+      }
+    `} />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem("score-theme");
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const theme = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div class="page-shell">

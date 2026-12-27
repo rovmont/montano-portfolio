@@ -1,0 +1,360 @@
+---
+import Icon from "./Icon.astro";
+import { profile } from "../data/profile";
+import {
+  creativePosts,
+  formatCreativeDate,
+  formatCreativeYear,
+} from "../data/creative";
+import { withBase } from "../utils/paths";
+
+// Newest first for the homepage repertoire index
+const posts = creativePosts.slice().reverse();
+const first = posts[0];
+const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+---
+
+<section class="movement spine" id="creative">
+  <div class="stave-divider" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="movement-head">
+    <div class="movement-title-group">
+      <span class="rehearsal-mark" aria-hidden="true">C</span>
+      <div>
+        <h2>Writing &amp; Singing</h2>
+        <p class="movement-sub">Essays, proses, and vocal covers. Hover to preview; click to read in full.</p>
+      </div>
+    </div>
+
+    <a class="btn btn-secondary" href={withBase("/creative")}>
+      <span>All Creative</span>
+      <Icon name="arrow-right" tone="green" />
+    </a>
+  </div>
+
+  <div class="singing-banner">
+    <div class="singing-left">
+      <span class="singing-icon-box">
+        <Icon name="microphone-stage" tone="green" size="1.35rem" />
+      </span>
+      <div>
+        <p class="singing-title">Just Rovs — Vocal Covers</p>
+        <p class="singing-sub">Covers and performances off the risers on YouTube (@justrovs7307).</p>
+      </div>
+    </div>
+    <a
+      class="btn btn-green"
+      href={profile.youtubeUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Icon name="youtube-logo" tone="green" />
+      <span>Visit Channel</span>
+    </a>
+  </div>
+
+  <div class="writing-split">
+    <div class="writing-list" id="writingList">
+      {
+        posts.map((post, idx) => (
+          <a
+            href={withBase(`/creative/${post.slug}`)}
+            class:list={["writing-row", { selected: idx === 0 }]}
+            data-folio-index={idx}
+            data-title={post.title}
+            data-kind={kindLabel(post.kind)}
+            data-date={formatCreativeDate(post.date)}
+            data-quote={post.description}
+            data-href={withBase(`/creative/${post.slug}`)}
+          >
+            <span class="writing-row-title">{post.title}</span>
+            <span class="writing-row-meta">
+              {kindLabel(post.kind)} · {formatCreativeYear(post.date)}
+            </span>
+          </a>
+        ))
+      }
+    </div>
+
+    <aside class="folio-card" id="folioCard" aria-live="polite">
+      <div class="folio-header">
+        <span class="folio-kind">
+          <Icon name="book-open-text" tone="green" />
+          <span id="folioKindText">{kindLabel(first.kind)}</span>
+        </span>
+        <span class="folio-date" id="folioDate">{formatCreativeDate(first.date)}</span>
+      </div>
+
+      <h3 class="folio-title" id="folioTitle">{first.title}</h3>
+      <p class="folio-quote" id="folioQuote">{first.description}</p>
+
+      <a
+        class="folio-read-link"
+        id="folioReadLink"
+        href={withBase(`/creative/${first.slug}`)}
+      >
+        <Icon name="feather" tone="blue" />
+        <span>Read full piece</span>
+        <Icon name="arrow-right" tone="blue" />
+      </a>
+    </aside>
+  </div>
+</section>
+
+<script>
+  const rows = Array.from(document.querySelectorAll<HTMLAnchorElement>(".writing-row"));
+  const card = document.getElementById("folioCard");
+  const kindEl = document.getElementById("folioKindText");
+  const dateEl = document.getElementById("folioDate");
+  const titleEl = document.getElementById("folioTitle");
+  const quoteEl = document.getElementById("folioQuote");
+  const readLink = document.getElementById("folioReadLink") as HTMLAnchorElement | null;
+
+  let activeIdx = 0;
+
+  function previewRow(row: HTMLAnchorElement) {
+    const idx = Number(row.dataset.folioIndex ?? 0);
+    if (idx === activeIdx) return;
+    activeIdx = idx;
+
+    rows.forEach((r, i) => r.classList.toggle("selected", i === idx));
+    card?.classList.add("swapping");
+    window.setTimeout(() => {
+      if (kindEl) kindEl.textContent = row.dataset.kind ?? "";
+      if (dateEl) dateEl.textContent = row.dataset.date ?? "";
+      if (titleEl) titleEl.textContent = row.dataset.title ?? "";
+      if (quoteEl) quoteEl.textContent = row.dataset.quote ?? "";
+      if (readLink && row.dataset.href) readLink.href = row.dataset.href;
+      card?.classList.remove("swapping");
+    }, 90);
+  }
+
+  rows.forEach((row) => {
+    row.addEventListener("mouseenter", () => previewRow(row));
+    row.addEventListener("focus", () => previewRow(row));
+  });
+</script>
+
+<style>
+  .movement {
+    padding: 40px 0 28px;
+    scroll-margin-top: 86px;
+  }
+
+  .movement-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+
+  .movement-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 3vw, 1.92rem);
+  }
+
+  .movement-sub {
+    font-size: 0.92rem;
+    margin-top: 4px;
+  }
+
+  .singing-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--green-border);
+    box-shadow: var(--card-shadow);
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+
+  .singing-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .singing-icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: var(--green-soft);
+    color: var(--green-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .singing-title {
+    font-family: var(--font-display);
+    font-size: 1.06rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .singing-sub {
+    font-size: 0.84rem;
+    color: var(--ink-muted);
+  }
+
+  .writing-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .writing-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--rule);
+  }
+
+  .writing-row {
+    border-bottom: 1px solid var(--rule);
+    padding: 13px 10px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  }
+
+  .writing-row.selected {
+    background: var(--green-soft);
+  }
+
+  .writing-row-title {
+    font-family: var(--font-display);
+    font-size: 1.04rem;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+
+  .writing-row.selected .writing-row-title {
+    color: var(--green-strong);
+  }
+
+  .writing-row-meta {
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .folio-card {
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: 16px;
+    padding: 20px 20px 18px;
+    box-shadow: var(--card-shadow);
+    position: sticky;
+    top: 90px;
+    transition: opacity 160ms var(--ease-out), transform 180ms var(--ease-out);
+  }
+
+  .folio-card.swapping {
+    opacity: 0.55;
+    transform: translateY(3px);
+  }
+
+  .folio-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.78rem;
+  }
+
+  .folio-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--green-strong);
+    background: var(--green-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  .folio-date {
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-title {
+    font-size: 1.32rem;
+    line-height: 1.22;
+    margin-bottom: 10px;
+  }
+
+  .folio-quote {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 0.98rem;
+    line-height: 1.6;
+    color: var(--ink-secondary);
+    margin-bottom: 16px;
+  }
+
+  .folio-read-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--blue-border);
+    background: var(--blue-soft);
+    color: var(--blue-strong);
+    font-size: 0.83rem;
+    font-weight: 500;
+    transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .folio-read-link:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .writing-row:hover {
+      background: var(--bg-subtle);
+    }
+
+    .writing-row.selected:hover {
+      background: var(--green-soft);
+    }
+
+    .folio-read-link:hover {
+      border-color: var(--blue);
+    }
+  }
+
+  @media (max-width: 680px) {
+    .writing-split {
+      grid-template-columns: 1fr;
+    }
+
+    .folio-card {
+      position: static;
+    }
+  }
+</style>

@@ -1,0 +1,274 @@
+---
+import Icon from "./Icon.astro";
+import { profile } from "../data/profile";
+import { resume } from "../data/resume";
+import { withBase } from "../utils/paths";
+
+const resumeHref = withBase(profile.resumePdfPath);
+
+const rows = [
+  ...resume.experience.map((item, idx) => ({
+    org: item.organization,
+    role: item.role,
+    period: item.period,
+    summary: item.summary,
+    accent: idx === 0 ? ("green" as const) : ("blue" as const),
+    tags:
+      idx === 0
+        ? ["Arts Production", "Project Head", "Logistics Systems", "Choral Ensemble"]
+        : ["Human-Centered Design", "Full-Stack Web", "Volunteer"],
+    defaultOpen: idx === 0,
+  })),
+  {
+    org: resume.education[0].school,
+    role: resume.education[0].degree,
+    period: resume.education[0].period,
+    summary: resume.summary,
+    accent: "blue" as const,
+    tags: [...resume.skills],
+    defaultOpen: false,
+  },
+  {
+    org: "Ateneo de Manila & Manila Science HS",
+    role: "Senior & Junior High School",
+    period: `${resume.education[2].period} — ${resume.education[1].period}`,
+    summary:
+      "Completed Senior High School at Ateneo de Manila University (2023) and Junior High School at Manila Science High School (2021), where singing in a school chorus first took root.",
+    accent: "green" as const,
+    tags: ["Senior High School", "Junior High School", "Chorus"],
+    defaultOpen: false,
+  },
+];
+---
+
+<section class="movement spine" id="experience">
+  <div class="stave-divider" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="movement-head">
+    <div class="movement-title-group">
+      <span class="rehearsal-mark" aria-hidden="true">B</span>
+      <div>
+        <h2>Experience &amp; Education</h2>
+        <p class="movement-sub">Choral production, community engineering, and computer science.</p>
+      </div>
+    </div>
+
+    <a
+      class="btn btn-secondary"
+      href={resumeHref}
+      download="Montano-Rovin-Resume.pdf"
+    >
+      <Icon name="download-simple" tone="blue" />
+      <span>Download PDF</span>
+    </a>
+  </div>
+
+  <div class="accordion-list">
+    {
+      rows.map((row) => (
+        <div
+          class:list={["acc-item", { open: row.defaultOpen }]}
+          data-accent={row.accent}
+        >
+          <button
+            class="acc-trigger"
+            type="button"
+            aria-expanded={row.defaultOpen ? "true" : "false"}
+          >
+            <div class="acc-left">
+              <span class="acc-org">{row.org}</span>
+              <span class="acc-role">{row.role}</span>
+            </div>
+            <div class="acc-right">
+              <span class="acc-period">{row.period}</span>
+              <span class="acc-caret">
+                <Icon name="caret-down" tone={row.accent} />
+              </span>
+            </div>
+          </button>
+
+          <div class="acc-panel">
+            <div class="acc-inner">
+              <div class="acc-content">
+                <p class="acc-desc">{row.summary}</p>
+                <ul class="tag-row">
+                  {row.tags.map((tag) => (
+                    <li class="tag">{tag}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>(".acc-trigger").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      const item = trigger.closest(".acc-item");
+      if (!item) return;
+      const isOpen = item.classList.toggle("open");
+      trigger.setAttribute("aria-expanded", String(isOpen));
+    });
+  });
+</script>
+
+<style>
+  .movement {
+    padding: 40px 0;
+    scroll-margin-top: 86px;
+  }
+
+  .movement-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+
+  .movement-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 3vw, 1.92rem);
+  }
+
+  .movement-sub {
+    font-size: 0.92rem;
+    margin-top: 4px;
+  }
+
+  .accordion-list {
+    border-top: 1px solid var(--rule);
+  }
+
+  .acc-item {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .acc-trigger {
+    width: 100%;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 16px 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink);
+    font-family: var(--font-body);
+  }
+
+  .acc-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 10px;
+  }
+
+  .acc-org {
+    font-weight: 600;
+    font-size: 0.96rem;
+    color: var(--ink);
+    padding: 2px 8px;
+    margin-left: -8px;
+    border-radius: 7px;
+    transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+  }
+
+  .acc-item.open .acc-org {
+    background: var(--blue-soft);
+    color: var(--blue-strong);
+  }
+
+  .acc-item[data-accent="green"].open .acc-org {
+    background: var(--green-soft);
+    color: var(--green-strong);
+  }
+
+  .acc-role {
+    font-size: 0.92rem;
+    color: var(--ink-muted);
+  }
+
+  .acc-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-faint);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .acc-caret {
+    display: inline-flex;
+    font-size: 1.05rem;
+    color: var(--ink-muted);
+    transition: transform 220ms var(--ease-out), color 180ms var(--ease-out);
+  }
+
+  .acc-item.open .acc-caret {
+    transform: rotate(180deg);
+    color: var(--blue);
+  }
+
+  .acc-item[data-accent="green"].open .acc-caret {
+    color: var(--green);
+  }
+
+  .acc-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 240ms var(--ease-out);
+  }
+
+  .acc-item.open .acc-panel {
+    grid-template-rows: 1fr;
+  }
+
+  .acc-inner {
+    overflow: hidden;
+  }
+
+  .acc-content {
+    padding: 0 2px 18px;
+  }
+
+  .acc-desc {
+    font-size: 0.94rem;
+    line-height: 1.65;
+    color: var(--ink-secondary);
+    max-width: 60ch;
+    margin-bottom: 12px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .acc-trigger:hover .acc-org {
+      color: var(--blue-strong);
+    }
+
+    .acc-item[data-accent="green"] .acc-trigger:hover .acc-org {
+      color: var(--green-strong);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .acc-period {
+      display: none;
+    }
+  }
+</style>

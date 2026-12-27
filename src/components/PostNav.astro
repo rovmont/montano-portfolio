@@ -1,4 +1,5 @@
 ---
+import Icon from "./Icon.astro";
 import type { CreativePost } from "../data/creative";
 import { withBase } from "../utils/paths";
 
@@ -13,26 +14,39 @@ const { previous, next } = Astro.props;
 <nav class="post-nav" aria-label="Post navigation">
   {
     previous ? (
-      <a class="nav-item prev glass" href={withBase(`/creative/${previous.slug}`)}>
-        <span class="direction">Previous</span>
+      <a class="nav-card prev" href={withBase(`/creative/${previous.slug}`)}>
+        <span class="direction">
+          <Icon name="arrow-left" tone="blue" />
+          <span>Previous</span>
+        </span>
         <span class="title">{previous.title}</span>
       </a>
     ) : (
-      <span class="nav-item prev disabled glass" aria-disabled="true">
-        <span class="direction">Previous</span>
+      <span class="nav-card prev disabled" aria-disabled="true">
+        <span class="direction">
+          <Icon name="arrow-left" />
+          <span>Previous</span>
+        </span>
         <span class="title">Beginning of the archive</span>
       </span>
     )
   }
+
   {
     next ? (
-      <a class="nav-item next glass" href={withBase(`/creative/${next.slug}`)}>
-        <span class="direction">Next</span>
+      <a class="nav-card next" href={withBase(`/creative/${next.slug}`)}>
+        <span class="direction">
+          <span>Next</span>
+          <Icon name="arrow-right" tone="blue" />
+        </span>
         <span class="title">{next.title}</span>
       </a>
     ) : (
-      <span class="nav-item next disabled glass" aria-disabled="true">
-        <span class="direction">Next</span>
+      <span class="nav-card next disabled" aria-disabled="true">
+        <span class="direction">
+          <span>Next</span>
+          <Icon name="arrow-right" />
+        </span>
         <span class="title">End of the archive</span>
       </span>
     )
@@ -42,55 +56,74 @@ const { previous, next } = Astro.props;
 <style>
   .post-nav {
     display: grid;
-    gap: 0.85rem;
-    margin-top: 2.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid rgba(74, 150, 196, 0.2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 38px;
+    padding-top: 26px;
+    border-top: 1px solid var(--rule);
   }
 
-  .nav-item {
+  .nav-card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    padding: 16px 18px;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    padding: 1.1rem 1.25rem;
-    color: inherit;
+    gap: 6px;
     transition:
-      transform var(--duration) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out);
+      transform 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      box-shadow 180ms var(--ease-out);
   }
 
-  a.nav-item:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 28px rgba(58, 122, 163, 0.14), inset 0 1px 0 var(--glass-highlight);
+  .next {
+    text-align: right;
+    align-items: flex-end;
   }
 
   .direction {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--blue-500);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--blue);
   }
 
   .title {
     font-family: var(--font-display);
     font-size: 1.05rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink);
+    line-height: 1.28;
   }
 
   .disabled {
-    opacity: 0.55;
+    opacity: 0.52;
     cursor: default;
   }
 
-  .next {
-    text-align: right;
+  .disabled .direction {
+    color: var(--ink-faint);
   }
 
-  @media (min-width: 720px) {
+  @media (hover: hover) and (pointer: fine) {
+    a.nav-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--blue-border);
+      box-shadow: var(--card-shadow);
+    }
+  }
+
+  @media (max-width: 600px) {
     .post-nav {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
+    }
+
+    .next {
+      text-align: left;
+      align-items: flex-start;
     }
   }
 </style>

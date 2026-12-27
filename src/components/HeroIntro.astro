@@ -1,158 +1,203 @@
 ---
+import Icon from "./Icon.astro";
+import InteractiveStaff from "./InteractiveStaff.astro";
 import { profile } from "../data/profile";
 import { withBase } from "../utils/paths";
 
 const portraitSrc = withBase("/rovin-portrait.png");
+const resumeHref = withBase(profile.resumePdfPath);
 ---
 
-<section class="hero">
-  <div class="hero-atmosphere" aria-hidden="true"></div>
-  <div class="container hero-grid">
-    <div class="hero-content">
-      <p class="section-label animate-in">Portfolio</p>
-      <h1 class="animate-in delay-1">{profile.name}</h1>
-      <p class="hero-tagline animate-in delay-2">{profile.tagline}</p>
-      <div class="hero-actions animate-in delay-3">
+<section class="overture spine" id="overture">
+  <div class="overture-grid">
+    <div class="overture-copy">
+      <h1 class="hero-name">{profile.name}</h1>
+
+      <p class="hero-intro">
+        I study <strong>Software Technology</strong> with a minor in <strong>Data Science</strong> at{" "}
+        <strong>De La Salle University</strong>, drawn to human-centered computing and building systems that feel
+        thoughtful and accessible. I learn best by looking inward as much as outward—asking what a system asks of
+        the people who use it, and what my own principles ask of the work I put into it. Away from code, that same
+        instinct carries into prose writing and choral music, singing with both the{" "}
+        <strong>De La Salle University Chorale</strong> and the <strong>Philippine Vocal Ensemble</strong>.
+      </p>
+
+      <div class="hero-bar">
         <a
           class="btn btn-primary"
-          href={profile.linkedinUrl}
+          href={resumeHref}
           target="_blank"
           rel="noopener noreferrer"
         >
-          LinkedIn Profile
+          <Icon name="file-text" />
+          <span>View Résumé</span>
         </a>
-        <a class="btn btn-accent" href="#resume">Preview Resume</a>
+        <a class="btn btn-secondary" href={withBase("/work")}>
+          <span>All Work</span>
+        </a>
+
+        <div class="icon-row" aria-label="Social and contact links">
+          <a
+            class="icon-btn"
+            href={profile.linkedinUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="LinkedIn"
+            title="LinkedIn"
+          >
+            <Icon name="linkedin-logo" tone="blue" />
+          </a>
+          <a
+            class="icon-btn"
+            href={profile.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub"
+            title="GitHub"
+          >
+            <Icon name="github-logo" tone="blue" />
+          </a>
+          <a
+            class="icon-btn"
+            href={profile.youtubeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="YouTube"
+            title="YouTube singing channel"
+          >
+            <Icon name="youtube-logo" tone="green" />
+          </a>
+          <a
+            class="icon-btn"
+            href={`mailto:${profile.email}`}
+            aria-label="Email"
+            title={profile.email}
+          >
+            <Icon name="envelope-simple" tone="blue" />
+          </a>
+        </div>
       </div>
     </div>
 
-    <div class="portrait-frame animate-in delay-2">
-      <img
-        src={portraitSrc}
-        alt="Portrait of Rovin Niño Montaño"
-        width="684"
-        height="1024"
-        loading="eager"
-        fetchpriority="high"
-      />
+    <div class="portrait-wrap">
+      <div class="portrait-card">
+        <img
+          src={portraitSrc}
+          alt="Portrait of Rovin Niño Montaño"
+          width="682"
+          height="1024"
+          loading="eager"
+          fetchpriority="high"
+        />
+      </div>
+      <p class="portrait-caption">
+        <Icon name="map-pin" tone="green" />
+        <span>{profile.location}</span>
+      </p>
     </div>
   </div>
+
+  <InteractiveStaff />
 </section>
 
 <style>
-  .hero {
-    position: relative;
-    min-height: calc(100vh - var(--nav-height));
-    display: flex;
-    align-items: center;
-    padding: 1.5rem 0 3.5rem;
-    overflow: hidden;
+  .overture {
+    padding-top: clamp(28px, 5vh, 52px);
+    padding-bottom: 24px;
   }
 
-  .hero-atmosphere {
-    position: absolute;
-    inset: -10% -5% auto;
-    height: 70%;
-    background:
-      radial-gradient(ellipse at 30% 40%, rgba(143, 196, 230, 0.55), transparent 55%),
-      radial-gradient(ellipse at 70% 30%, rgba(168, 201, 160, 0.4), transparent 50%),
-      radial-gradient(ellipse at 55% 70%, rgba(245, 233, 184, 0.45), transparent 45%);
-    filter: blur(8px);
-    pointer-events: none;
-  }
-
-  .hero-grid {
-    position: relative;
-    z-index: 1;
+  .overture-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem);
-    align-items: center;
-    gap: clamp(2.5rem, 7vw, 6.5rem);
+    grid-template-columns: minmax(0, 1fr) 160px;
+    gap: 32px;
+    align-items: start;
   }
 
-  .hero-content {
-    max-width: 40rem;
+  .hero-name {
+    font-size: clamp(2.15rem, 4.8vw, 3.15rem);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.026em;
+    margin-bottom: 16px;
   }
 
-  h1 {
-    font-size: clamp(3rem, 8vw, 5rem);
-    margin-bottom: 1rem;
-    color: var(--ink);
-  }
-
-  .hero-tagline {
-    font-size: clamp(1.1rem, 2.2vw, 1.35rem);
-    max-width: 28rem;
-    margin-bottom: 2rem;
+  .hero-intro {
+    font-size: 1.01rem;
+    line-height: 1.68;
     color: var(--ink-muted);
+    max-width: 54ch;
+    margin-bottom: 24px;
   }
 
-  .hero-actions {
+  .hero-intro strong {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .hero-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.85rem;
+    align-items: center;
+    gap: 10px;
   }
 
-  .portrait-frame {
-    position: relative;
-    width: 100%;
-    max-width: 23rem;
+  .icon-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 2px;
+  }
+
+  .portrait-card {
+    width: 160px;
     aspect-ratio: 4 / 5;
-    justify-self: end;
-    padding: 0.55rem;
-    border: 1px solid rgba(255, 255, 255, 0.76);
-    border-radius: 48% 52% 46% 54% / 38% 42% 58% 62%;
-    background: rgba(255, 255, 255, 0.28);
-    box-shadow:
-      0 24px 55px rgba(58, 122, 163, 0.2),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    border-radius: 16px;
+    padding: 5px;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    box-shadow: var(--card-shadow);
   }
 
-  .portrait-frame::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 8% -8% -5% 12%;
-    border-radius: 50%;
-    background: linear-gradient(
-      145deg,
-      rgba(245, 233, 184, 0.72),
-      rgba(168, 201, 160, 0.42)
-    );
-    filter: blur(1px);
-  }
-
-  .portrait-frame img {
+  .portrait-card img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 35%;
-    border-radius: inherit;
+    object-position: 50% 30%;
+    border-radius: 11px;
   }
 
-  @media (max-width: 800px) {
-    .hero-grid {
+  .portrait-caption {
+    margin-top: 9px;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  @media (max-width: 680px) {
+    .overture-grid {
       grid-template-columns: 1fr;
-      gap: 2.75rem;
+      gap: 20px;
     }
 
-    .portrait-frame {
-      width: min(78vw, 20rem);
-      justify-self: center;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .hero {
-      min-height: auto;
-      padding-top: 3rem;
-      padding-bottom: 3rem;
+    .portrait-wrap {
+      order: -1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
     }
 
-    .hero-actions {
-      flex-direction: column;
-      align-items: stretch;
+    .portrait-card {
+      width: 82px;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+    }
+
+    .portrait-caption {
+      margin-top: 0;
+      justify-content: flex-start;
     }
   }
 </style>

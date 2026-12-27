@@ -3,24 +3,111 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import CreativeCard from "../../components/CreativeCard.astro";
 import YouTubeCard from "../../components/YouTubeCard.astro";
 import { creativePosts } from "../../data/creative";
+
+// Display newest first in the blog index while keeping chronological prev/next inside articles
+const posts = creativePosts.slice().reverse();
 ---
 
 <BaseLayout
   title="Creative"
-  description="Essays, prose, and videos by Rovin Niño Montaño."
+  description="Essays, prose, and vocal covers by Rovin Niño Montaño."
 >
-  <div class="container">
-    <header class="page-intro animate-in">
-      <span class="section-label">Creative</span>
+  <div class="spine creative-page">
+    <header class="page-head">
       <h1>Writing and singing</h1>
-      <p>
-        My channel, then the essays and proses in the order I wrote them.
+      <p class="lead">
+        My singing channel, followed by essays, proses, and anthologies written over the years.
       </p>
     </header>
 
-    <div class="card-grid animate-in delay-1">
-      <YouTubeCard />
-      {creativePosts.map((post) => <CreativeCard post={post} />)}
+    <YouTubeCard />
+
+    <div class="stave-divider" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="archive-bar">
+      <div class="archive-title-group">
+        <span class="rehearsal-mark" aria-hidden="true">A</span>
+        <h2>Essays &amp; Prose</h2>
+      </div>
+      <div class="filter-row" role="tablist" aria-label="Filter writing by kind">
+        <button class="pill-btn active" type="button" data-kind-filter="all">All</button>
+        <button class="pill-btn" type="button" data-kind-filter="essay">Essays</button>
+        <button class="pill-btn" type="button" data-kind-filter="prose">Prose</button>
+        <button class="pill-btn" type="button" data-kind-filter="anthology">Anthologies</button>
+      </div>
+    </div>
+
+    <div class="posts-stack" id="postsStack">
+      {posts.map((post) => <CreativeCard post={post} />)}
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-kind-filter]"));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>("#postsStack [data-post-kind]"));
+
+  btns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.kindFilter ?? "all";
+      btns.forEach((b) => b.classList.toggle("active", b === btn));
+      cards.forEach((c) => {
+        c.style.display = kind === "all" || c.dataset.postKind === kind ? "" : "none";
+      });
+    });
+  });
+</script>
+
+<style>
+  .creative-page {
+    padding-top: clamp(24px, 4.5vh, 48px);
+    padding-bottom: 24px;
+  }
+
+  .page-head {
+    margin-bottom: 24px;
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 4.5vw, 3rem);
+    margin-bottom: 12px;
+  }
+
+  .lead {
+    font-size: 1.02rem;
+    line-height: 1.66;
+    max-width: 54ch;
+  }
+
+  .archive-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+
+  .archive-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: clamp(1.45rem, 2.8vw, 1.85rem);
+  }
+
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .posts-stack {
+    display: grid;
+    gap: 16px;
+  }
+</style>

@@ -1,301 +1,707 @@
 ---
+import Icon from "./Icon.astro";
 import { profile } from "../data/profile";
 import { withBase, normalizePath } from "../utils/paths";
 
-const links = [
-  { href: "/", label: "Home" },
-  { href: "/work", label: "Work" },
-  { href: "/creative", label: "Creative" },
-  // References and Recommendations are on hold until there's real content.
-  // Re-enable once src/pages/_references.astro and _recommendations.astro
-  // are un-prefixed (drop the leading underscore to restore the routes).
-  // { href: "/references", label: "References" },
-  // { href: "/recommendations", label: "Recommendations" },
+const current = normalizePath(Astro.url.pathname);
+const homeTarget = normalizePath(withBase("/"));
+const isHome = current === homeTarget;
+
+const routes = [
+  { href: "/", label: "Home", icon: "house" as const, tone: "blue" as const, showOnHome: false },
+  { href: "/work", label: "Work", icon: "code" as const, tone: "blue" as const, showOnHome: true },
+  { href: "/creative", label: "Creative", icon: "feather" as const, tone: "green" as const, showOnHome: true },
 ];
 
-const current = normalizePath(Astro.url.pathname);
+const track = profile.choralTrack;
+const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
 ---
 
-<header class="site-nav" id="site-nav">
-  <div class="container nav-inner">
-    <a class="brand" href={withBase("/")}>{profile.name}</a>
-    <button
-      class="nav-toggle"
-      type="button"
-      aria-expanded="false"
-      aria-controls="nav-menu"
-      id="nav-toggle"
-    >
-      <span class="sr-only">Menu</span>
-      <span class="bar"></span>
-      <span class="bar"></span>
-    </button>
-    <nav class="nav-menu" id="nav-menu" aria-label="Primary">
+<header class="dock-shell" id="site-nav">
+  <nav class="dock" aria-label="Primary navigation">
+    <!-- Left: Ambient Choral Music Player Pill (placeholder ready for uploaded recording) -->
+    <div class="player-pill" id="playerPill">
+      <button
+        class="player-play-btn"
+        id="dockPlayBtn"
+        type="button"
+        aria-label={audioHref ? `Play ${track.title}` : "Open choral music player"}
+        title={audioHref ? `Play ${track.title}` : "Choral recording placeholder"}
+      >
+        <span class="icon-play"><Icon name="play" tone="green" /></span>
+        <span class="icon-pause" hidden><Icon name="pause" tone="green" /></span>
+      </button>
+      <button
+        class="player-expand-btn"
+        id="playerExpandBtn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="playerPopover"
+      >
+        <span class="player-label">{track.title}</span>
+        <span class="eq-bars" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </span>
+      </button>
+    </div>
+
+    <span class="dock-sep" aria-hidden="true"></span>
+
+    <!-- Center: Route Links (Home dynamically appears off homepage; labels expand on hover/active like peg) -->
+    <div class="dock-routes">
       {
-        links.map((link) => {
-          const target = normalizePath(withBase(link.href));
-          const active =
-            link.href === "/"
-              ? current === target
-              : current === target || current.startsWith(`${target}/`);
-          return (
-            <a
-              href={withBase(link.href)}
-              class:list={["nav-link", { active }]}
-              aria-current={active ? "page" : undefined}
-            >
-              {link.label}
-            </a>
-          );
-        })
+        routes
+          .filter((r) => !isHome || r.showOnHome)
+          .map((link) => {
+            const target = normalizePath(withBase(link.href));
+            const active =
+              link.href === "/"
+                ? current === target
+                : current === target || current.startsWith(`${target}/`);
+            return (
+              <a
+                href={withBase(link.href)}
+                class:list={["dock-link", { active }]}
+                aria-current={active ? "page" : undefined}
+                title={link.label}
+              >
+                <Icon name={link.icon} tone={link.tone} />
+                <span class="dock-link-label">
+                  <span class="dock-link-label-inner">{link.label}</span>
+                </span>
+              </a>
+            );
+          })
       }
-    </nav>
-  </div>
+    </div>
+
+    <span class="dock-sep" aria-hidden="true"></span>
+
+    <!-- Right: Light / Dark Theme Toggle -->
+    <button
+      class="dock-icon-btn"
+      id="themeToggle"
+      type="button"
+      aria-label="Toggle dark mode"
+      title="Toggle Light / Dark mode"
+    >
+      <span class="theme-moon"><Icon name="moon-stars" tone="blue" /></span>
+      <span class="theme-sun"><Icon name="sun" tone="blue" /></span>
+    </button>
+
+    <!-- Expandable Choral Music Player Drawer -->
+    <div class="player-popover" id="playerPopover" role="region" aria-label="Choral music player">
+      <div class="player-drawer-top">
+        <div class="score-cover" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="14" x2="42" y2="14" stroke="var(--staff-line)" stroke-width="1" />
+            <line x1="6" y1="20" x2="42" y2="20" stroke="var(--staff-line)" stroke-width="1" />
+            <line x1="6" y1="26" x2="42" y2="26" stroke="var(--staff-line)" stroke-width="1" />
+            <line x1="6" y1="32" x2="42" y2="32" stroke="var(--staff-line)" stroke-width="1" />
+            <line x1="6" y1="38" x2="42" y2="38" stroke="var(--staff-line)" stroke-width="1" />
+            <ellipse cx="18" cy="32" rx="4.2" ry="3" transform="rotate(-16 18 32)" fill="var(--blue)" />
+            <line x1="21.5" y1="31" x2="21.5" y2="16" stroke="var(--blue)" stroke-width="1.4" />
+            <ellipse cx="32" cy="23" rx="4.2" ry="3" transform="rotate(-16 32 23)" fill="var(--green)" />
+            <line x1="35.5" y1="22" x2="35.5" y2="10" stroke="var(--green)" stroke-width="1.4" />
+            <path d="M21.5 16L35.5 10" stroke="var(--green)" stroke-width="2" />
+          </svg>
+        </div>
+        <div class="track-meta">
+          <p class="track-title">{track.title}</p>
+          <p class="track-ensemble">{track.ensemble}</p>
+        </div>
+        <button
+          class="drawer-play-btn"
+          id="drawerPlayBtn"
+          type="button"
+          aria-label={audioHref ? "Play or pause track" : "Recording coming soon"}
+        >
+          <span class="icon-play"><Icon name="play-circle" tone="green" size="1.55rem" /></span>
+          <span class="icon-pause" hidden><Icon name="pause-circle" tone="green" size="1.55rem" /></span>
+        </button>
+      </div>
+
+      <div class="scrubber-row">
+        <span class="time-code" id="audioCurrent">0:00</span>
+        <input
+          class="scrubber"
+          id="audioScrubber"
+          type="range"
+          min="0"
+          max="100"
+          value="0"
+          aria-label="Seek choral recording"
+          disabled={!audioHref}
+        />
+        <span class="time-code" id="audioDuration">0:00</span>
+      </div>
+
+      <div class="player-drawer-foot">
+        <span class="player-status" id="playerStatus">
+          {audioHref ? "Ready to listen" : track.placeholderNote}
+        </span>
+        <a
+          class="yt-drawer-link"
+          href={profile.youtubeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="youtube-logo" tone="green" />
+          <span>@justrovs7307</span>
+        </a>
+      </div>
+
+      {audioHref && <audio id="choralAudio" src={audioHref} preload="metadata" />}
+    </div>
+  </nav>
 </header>
 
 <script>
-  const nav = document.getElementById("site-nav");
-  const toggle = document.getElementById("nav-toggle");
-  const menu = document.getElementById("nav-menu");
-  let lockedScrollY = 0;
+  const root = document.documentElement;
+  const themeToggle = document.getElementById("themeToggle");
 
-  const onScroll = () => {
-    nav?.classList.toggle("scrolled", window.scrollY > 12);
-  };
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
+  function syncThemeLabel() {
+    const isDark = root.getAttribute("data-theme") === "dark";
+    themeToggle?.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  }
+  syncThemeLabel();
 
-  const lockPage = () => {
-    lockedScrollY = window.scrollY;
-    document.documentElement.classList.add("nav-open");
-    document.body.style.position = "fixed";
-    document.body.style.top = `-${lockedScrollY}px`;
-    document.body.style.left = "0";
-    document.body.style.right = "0";
-    document.body.style.width = "100%";
-  };
-
-  const unlockPage = () => {
-    if (!document.documentElement.classList.contains("nav-open")) return;
-
-    document.documentElement.classList.remove("nav-open");
-    document.body.style.position = "";
-    document.body.style.top = "";
-    document.body.style.left = "";
-    document.body.style.right = "";
-    document.body.style.width = "";
-    window.scrollTo(0, lockedScrollY);
-  };
-
-  const setMenuOpen = (open: boolean) => {
-    menu?.classList.toggle("open", open);
-    nav?.classList.toggle("menu-open", open);
-    toggle?.setAttribute("aria-expanded", String(open));
-    open ? lockPage() : unlockPage();
-
-    if (!open) onScroll();
-  };
-
-  toggle?.addEventListener("click", () => {
-    setMenuOpen(!menu?.classList.contains("open"));
+  themeToggle?.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("score-theme", next);
+    } catch {}
+    syncThemeLabel();
   });
 
-  menu?.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => {
-      setMenuOpen(false);
+  // Expandable Choral Music Player Drawer
+  const playerPill = document.getElementById("playerPill");
+  const playerExpandBtn = document.getElementById("playerExpandBtn");
+  const playerPopover = document.getElementById("playerPopover");
+  const dockPlayBtn = document.getElementById("dockPlayBtn");
+  const drawerPlayBtn = document.getElementById("drawerPlayBtn");
+  const audio = document.getElementById("choralAudio") as HTMLAudioElement | null;
+  const scrubber = document.getElementById("audioScrubber") as HTMLInputElement | null;
+  const currentEl = document.getElementById("audioCurrent");
+  const durationEl = document.getElementById("audioDuration");
+  const statusEl = document.getElementById("playerStatus");
+
+  function setDrawerOpen(open: boolean) {
+    playerPopover?.classList.toggle("open", open);
+    playerExpandBtn?.setAttribute("aria-expanded", String(open));
+  }
+
+  playerExpandBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setDrawerOpen(!playerPopover?.classList.contains("open"));
+  });
+
+  document.addEventListener("click", (e) => {
+    const target = e.target as Node;
+    if (
+      playerPopover?.classList.contains("open") &&
+      !playerPopover.contains(target) &&
+      !playerPill?.contains(target)
+    ) {
+      setDrawerOpen(false);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setDrawerOpen(false);
+  });
+
+  function formatTime(sec: number): string {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? "0" : ""}${s}`;
+  }
+
+  function syncPlayState(playing: boolean) {
+    playerPill?.classList.toggle("is-playing", playing);
+    [dockPlayBtn, drawerPlayBtn].forEach((btn) => {
+      const playIcon = btn?.querySelector(".icon-play") as HTMLElement | null;
+      const pauseIcon = btn?.querySelector(".icon-pause") as HTMLElement | null;
+      if (playIcon) playIcon.hidden = playing;
+      if (pauseIcon) pauseIcon.hidden = !playing;
     });
-  });
+  }
 
-  window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menu?.classList.contains("open")) {
-      setMenuOpen(false);
-      toggle?.focus();
+  function togglePlayback(e: Event) {
+    e.stopPropagation();
+    if (!audio) {
+      // No audio uploaded yet — open the drawer cleanly so the visitor sees the placeholder & YouTube link
+      setDrawerOpen(true);
+      if (statusEl) {
+        statusEl.textContent = "Choral recording placeholder — upload an audio file to enable playback.";
+      }
+      return;
     }
-  });
+    if (audio.paused) {
+      audio.play().then(() => {
+        syncPlayState(true);
+        if (statusEl) statusEl.textContent = "Now playing";
+      }).catch(() => {});
+    } else {
+      audio.pause();
+      syncPlayState(false);
+      if (statusEl) statusEl.textContent = "Paused";
+    }
+  }
 
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 768 && menu?.classList.contains("open")) {
-      setMenuOpen(false);
-    }
-  });
+  dockPlayBtn?.addEventListener("click", togglePlayback);
+  drawerPlayBtn?.addEventListener("click", togglePlayback);
+
+  if (audio && scrubber) {
+    audio.addEventListener("loadedmetadata", () => {
+      if (durationEl) durationEl.textContent = formatTime(audio.duration);
+    });
+    audio.addEventListener("timeupdate", () => {
+      if (currentEl) currentEl.textContent = formatTime(audio.currentTime);
+      if (audio.duration) {
+        scrubber.value = String((audio.currentTime / audio.duration) * 100);
+      }
+    });
+    audio.addEventListener("ended", () => {
+      syncPlayState(false);
+      if (statusEl) statusEl.textContent = "Finished";
+    });
+    scrubber.addEventListener("input", () => {
+      if (audio.duration) {
+        audio.currentTime = (Number(scrubber.value) / 100) * audio.duration;
+      }
+    });
+  }
 </script>
 
 <style>
-  .site-nav {
+  .dock-shell {
     position: fixed;
-    top: 0;
+    top: 16px;
     left: 0;
     right: 0;
     z-index: 100;
-    height: var(--nav-height);
-    transition:
-      background var(--duration) var(--ease-out),
-      backdrop-filter var(--duration) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out),
-      border-color var(--duration) var(--ease-out);
-    border-bottom: 1px solid transparent;
-  }
-
-  .site-nav.scrolled {
-    background: rgba(255, 255, 255, 0.60);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    border-bottom-color: var(--glass-border-soft);
-    box-shadow: 0 4px 24px rgba(58, 122, 163, 0.08);
-  }
-
-  .nav-inner {
-    position: relative;
-    z-index: 1;
-    height: 100%;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .brand {
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-
-  .nav-menu {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .nav-link {
-    padding: 0.5rem 0.9rem;
-    border-radius: 999px;
-    font-size: 0.92rem;
-    font-weight: 500;
-    color: var(--ink-muted);
-    border: 1px solid transparent;
-    transition:
-      background var(--duration) var(--ease-out),
-      color var(--duration) var(--ease-out),
-      border-color var(--duration) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out),
-      transform var(--duration) var(--ease-out);
-  }
-
-  .nav-link:hover {
-    color: var(--ink);
-    background: rgba(255, 255, 255, 0.5);
-    border-color: rgba(255, 255, 255, 0.6);
-    box-shadow: 0 2px 10px rgba(26, 42, 54, 0.06);
-  }
-
-  .nav-link.active {
-    color: var(--ink);
-    background: rgba(255, 255, 255, 0.68);
-    border-color: rgba(255, 255, 255, 0.85);
-    box-shadow:
-      0 2px 12px rgba(26, 42, 54, 0.08),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-
-  .nav-toggle {
-    display: none;
-    flex-direction: column;
     justify-content: center;
-    gap: 6px;
-    width: 42px;
-    height: 42px;
-    border: 1px solid var(--glass-border);
-    border-radius: 12px;
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    padding: 0 14px;
+    pointer-events: none;
+  }
+
+  .dock {
+    pointer-events: auto;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 999px;
+    background: var(--dock-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid var(--dock-border);
+    box-shadow: var(--dock-shadow), inset 0 1px 0 var(--dock-highlight);
+    max-width: 100%;
+  }
+
+  .dock-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--rule-strong);
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+
+  /* Ambient Choral Player Pill */
+  .player-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 4px 2px 3px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    border: 1px solid transparent;
+    transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+  }
+
+  .player-pill.is-playing {
+    border-color: var(--green-border);
+  }
+
+  .player-play-btn {
+    appearance: none;
+    border: 0;
+    background: var(--surface);
+    color: var(--green-strong);
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.86rem;
+    box-shadow: 0 1px 2px rgba(15, 36, 51, 0.08);
+    transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
+
+  .player-play-btn:active {
+    transform: scale(0.94);
+  }
+
+  .player-expand-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--green-strong);
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 5px 9px 5px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition: transform 140ms var(--ease-out);
+  }
+
+  .player-expand-btn:active {
+    transform: scale(0.97);
+  }
+
+  .eq-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 11px;
+  }
+
+  .eq-bars span {
+    width: 2px;
+    border-radius: 2px;
+    background: var(--green);
+    opacity: 0.6;
+  }
+
+  .eq-bars span:nth-child(1) { height: 5px; }
+  .eq-bars span:nth-child(2) { height: 10px; }
+  .eq-bars span:nth-child(3) { height: 7px; }
+
+  .player-pill.is-playing .eq-bars span {
+    opacity: 1;
+    animation: eqPulse 900ms ease-in-out infinite alternate;
+  }
+
+  .player-pill.is-playing .eq-bars span:nth-child(2) {
+    animation-delay: 220ms;
+  }
+
+  .player-pill.is-playing .eq-bars span:nth-child(3) {
+    animation-delay: 440ms;
+  }
+
+  @keyframes eqPulse {
+    from { transform: scaleY(0.45); }
+    to { transform: scaleY(1); }
+  }
+
+  /* Route Links (jansencadorna.com-inspired expanding pill on hover/active) */
+  .dock-routes {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .dock-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 999px;
+    color: var(--ink-secondary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1;
+    position: relative;
+    transition:
+      background-color 170ms var(--ease-out),
+      color 170ms var(--ease-out),
+      padding 200ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+
+  .dock-link :global(.ph-icon) {
+    font-size: 1.08rem;
+  }
+
+  .dock-link:active {
+    transform: scale(0.97);
+  }
+
+  .dock-link-label {
+    display: grid;
+    grid-template-columns: 0fr;
+    transition: grid-template-columns 220ms var(--ease-out), margin-left 220ms var(--ease-out);
+    margin-left: 0;
+  }
+
+  .dock-link-label-inner {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .dock-link.active {
+    color: var(--ink);
+    background: var(--blue-soft);
+    padding-inline: 12px;
+  }
+
+  .dock-link.active .dock-link-label {
+    grid-template-columns: 1fr;
+    margin-left: 6px;
+  }
+
+  .dock-link.active::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--blue);
+    transform: translateX(-50%);
+  }
+
+  /* Theme Toggle Icon Button */
+  .dock-icon-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 1.08rem;
+    flex-shrink: 0;
+    transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .dock-icon-btn:active {
+    transform: scale(0.95);
+  }
+
+  .theme-sun { display: none; }
+  .theme-moon { display: inline-flex; }
+
+  :global(html[data-theme="dark"]) .theme-moon { display: none; }
+  :global(html[data-theme="dark"]) .theme-sun { display: inline-flex; }
+
+  /* Expandable Music Player Popover */
+  .player-popover {
+    pointer-events: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    width: min(350px, calc(100vw - 28px));
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--dock-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
+    border: 1px solid var(--dock-border);
+    box-shadow: var(--dock-shadow), inset 0 1px 0 var(--dock-highlight);
+    transform: translateX(-50%) translateY(-6px) scale(0.96);
+    transform-origin: top center;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 220ms var(--ease-out),
+      visibility 220ms;
+  }
+
+  .player-popover.open {
+    pointer-events: auto;
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+
+  .player-drawer-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .score-cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--green-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .score-cover svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .track-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .track-title {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .track-ensemble {
+    font-size: 0.77rem;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .drawer-play-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--green-strong);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 999px;
+    transition: transform 140ms var(--ease-out);
+  }
+
+  .drawer-play-btn:active {
+    transform: scale(0.95);
+  }
+
+  .scrubber-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 11px;
+  }
+
+  .time-code {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+    min-width: 28px;
+  }
+
+  .scrubber {
+    flex: 1;
+    accent-color: var(--green);
+    height: 4px;
     cursor: pointer;
   }
 
-  .bar {
-    display: block;
-    width: 18px;
-    height: 2px;
-    margin-inline: auto;
-    background: var(--ink);
-    border-radius: 2px;
+  .scrubber:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+  .player-drawer-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rule);
+    font-size: 0.76rem;
+  }
+
+  .player-status {
+    color: var(--ink-muted);
+    line-height: 1.35;
+  }
+
+  .yt-drawer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--blue);
+    font-weight: 500;
     white-space: nowrap;
-    border: 0;
+    flex-shrink: 0;
   }
 
-  @media (max-width: 768px) {
-    :global(html.nav-open) {
+  @media (hover: hover) and (pointer: fine) {
+    .dock-link:hover,
+    .dock-link:focus-visible {
+      background: var(--blue-soft);
+      color: var(--ink);
+      padding-inline: 12px;
+    }
+
+    .dock-link:hover .dock-link-label,
+    .dock-link:focus-visible .dock-link-label {
+      grid-template-columns: 1fr;
+      margin-left: 6px;
+    }
+
+    .dock-icon-btn:hover {
+      background: var(--blue-soft);
+    }
+
+    .player-pill:hover {
+      border-color: var(--green-border);
+    }
+
+    .yt-drawer-link:hover {
+      color: var(--blue-strong);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .player-label {
+      max-width: 112px;
       overflow: hidden;
-      overscroll-behavior: none;
+      text-overflow: ellipsis;
     }
 
-    .site-nav.menu-open {
-      background: var(--blue-50);
-      -webkit-backdrop-filter: blur(22px) saturate(1.25);
-      backdrop-filter: blur(22px) saturate(1.25);
-      border-bottom-color: rgba(255, 255, 255, 0.8);
-      box-shadow: 0 8px 28px rgba(58, 122, 163, 0.13);
+    .dock-link.active .dock-link-label {
+      grid-template-columns: 0fr;
+      margin-left: 0;
     }
 
-    .site-nav.menu-open::before {
-      content: "";
-      position: absolute;
-      z-index: 0;
-      inset: 0;
-      background: var(--blue-50);
+    .dock-link.active {
+      padding-inline: 10px;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .player-label {
+      display: none;
     }
 
-    .nav-toggle {
-      display: flex;
+    .player-expand-btn {
+      padding: 5px 8px 5px 5px;
     }
 
-    .nav-menu {
-      position: absolute;
-      top: calc(var(--nav-height) - 0.5rem);
-      left: 1.25rem;
-      right: 1.25rem;
-      flex-direction: column;
-      align-items: stretch;
-      padding: 0.75rem;
-      border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.9);
-      -webkit-backdrop-filter: blur(20px) saturate(1.4);
-      backdrop-filter: blur(20px) saturate(1.4);
-      border: 1px solid var(--glass-border);
-      box-shadow: var(--glass-shadow);
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(-8px);
-      transition:
-        opacity var(--duration) var(--ease-out),
-        transform var(--duration) var(--ease-out);
-    }
-
-    .nav-menu.open {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateY(0);
-    }
-
-    .nav-link {
-      padding: 0.85rem 1rem;
-    }
-
-    .nav-link.active {
-      background: rgba(255, 255, 255, 0.78);
-      border-color: rgba(255, 255, 255, 0.95);
+    .dock-sep {
+      margin: 0 1px;
     }
   }
 </style>

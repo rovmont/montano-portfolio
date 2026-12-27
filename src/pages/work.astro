@@ -6,37 +6,50 @@ import { sampleCategories, samplesByCategory } from "../data/samples";
 const visibleCategories = sampleCategories
   .map((cat) => ({ ...cat, items: samplesByCategory(cat.id) }))
   .filter((cat) => cat.items.length > 0);
+
+const rehearsalLetters = ["A", "B", "C", "D", "E"];
 ---
 
 <BaseLayout
   title="Work"
   description="Academic, certification, volunteer, and formal work by Rovin Niño Montaño."
 >
-  <div class="container">
-    <header class="page-intro animate-in">
-      <span class="section-label">Work</span>
-      <h1>Projects and roles</h1>
-      <p>A closer look at what I have built, studied, and helped run.</p>
-    </header>
+  <div class="spine page-head">
+    <h1>Projects and roles</h1>
+    <p class="lead">
+      A closer look at what I have built, studied, and helped run across software technology, data science, and choral production.
+    </p>
 
-    <nav class="category-nav glass animate-in delay-1" aria-label="Work categories">
+    <div class="filter-bar" role="tablist" aria-label="Filter work by category">
+      <button class="pill-btn active" type="button" data-cat-filter="all">All</button>
       {
         visibleCategories.map((cat) => (
-          <a href={`#${cat.id}`}>{cat.label}</a>
+          <button class="pill-btn" type="button" data-cat-filter={cat.id}>
+            {cat.label}
+          </button>
         ))
       }
-    </nav>
+    </div>
+  </div>
 
+  <div class="breakout work-sections">
     {
-      visibleCategories.map((cat, index) => (
-        <section
-          class:list={["category-block", "animate-in", `delay-${Math.min(index + 1, 4)}`]}
-          id={cat.id}
-        >
-          <div class="section-header">
-            <h2>{cat.label}</h2>
+      visibleCategories.map((cat, idx) => (
+        <section class="category-section" id={cat.id} data-cat-section={cat.id}>
+          <div class="spine section-inner-head">
+            <div class="stave-divider" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="cat-title-row">
+              <span class="rehearsal-mark" aria-hidden="true">
+                {rehearsalLetters[idx] ?? idx + 1}
+              </span>
+              <h2>{cat.label}</h2>
+              <span class="cat-count">{cat.items.length}</span>
+            </div>
           </div>
-          <div class="card-grid">
+
+          <div class="work-grid">
             {cat.items.map((sample) => (
               <WorkCard sample={sample} />
             ))}
@@ -47,33 +60,82 @@ const visibleCategories = sampleCategories
   </div>
 </BaseLayout>
 
+<script>
+  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-cat-filter]"));
+  const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-cat-section]"));
+
+  btns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cat = btn.dataset.catFilter ?? "all";
+      btns.forEach((b) => b.classList.toggle("active", b === btn));
+      sections.forEach((sec) => {
+        sec.style.display = cat === "all" || sec.dataset.catSection === cat ? "" : "none";
+      });
+    });
+  });
+</script>
+
 <style>
-  .category-nav {
+  .page-head {
+    padding-top: clamp(24px, 4.5vh, 48px);
+    padding-bottom: 18px;
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 4.5vw, 3rem);
+    margin-bottom: 12px;
+  }
+
+  .lead {
+    font-size: 1.02rem;
+    line-height: 1.66;
+    max-width: 54ch;
+    margin-bottom: 22px;
+  }
+
+  .filter-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    padding: 0.65rem;
-    margin-bottom: 2.5rem;
+    gap: 8px;
   }
 
-  .category-nav a {
-    padding: 0.5rem 0.95rem;
+  .work-sections {
+    padding-bottom: 24px;
+  }
+
+  .category-section {
+    padding: 26px 0 34px;
+    scroll-margin-top: 90px;
+  }
+
+  .section-inner-head {
+    margin-bottom: 22px;
+  }
+
+  .cat-title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: clamp(1.45rem, 2.8vw, 1.85rem);
+  }
+
+  .cat-count {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+    background: var(--bg-subtle);
+    border: 1px solid var(--rule);
+    padding: 2px 8px;
     border-radius: 999px;
-    font-size: 0.88rem;
-    font-weight: 500;
-    color: var(--ink-muted);
-    transition:
-      background var(--duration) var(--ease-out),
-      color var(--duration) var(--ease-out);
+    font-variant-numeric: tabular-nums;
   }
 
-  .category-nav a:hover {
-    background: rgba(255, 255, 255, 0.7);
-    color: var(--ink);
-  }
-
-  .category-block {
-    margin-bottom: 3rem;
-    scroll-margin-top: calc(var(--nav-height) + 5rem);
+  .work-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 20px;
   }
 </style>

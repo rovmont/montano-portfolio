@@ -1,182 +1,209 @@
 ---
+import Icon from "./Icon.astro";
+import WorkThumbnail from "./WorkThumbnail.astro";
 import type { Sample } from "../data/samples";
 import { sampleCategories } from "../data/samples";
 import { withBase } from "../utils/paths";
 
 interface Props {
   sample: Sample;
+  compact?: boolean;
 }
 
-const { sample } = Astro.props;
+const { sample, compact = false } = Astro.props;
 const categoryLabel =
   sampleCategories.find((c) => c.id === sample.category)?.label ?? sample.category;
-
 const docHref = sample.docUrl ? withBase(sample.docUrl) : undefined;
-const hasExternalLinks = Boolean(sample.url || sample.repoUrl);
-// A card with only a PDF becomes one big link; otherwise the PDF joins the link row
-// so anchors never end up nested.
-const cardHref = !hasExternalLinks ? docHref : undefined;
-const CardTag = cardHref ? "a" : "article";
+const isGreenDomain =
+  sample.category === "volunteer" ||
+  sample.category === "formal" ||
+  sample.id === "acad-emotion-singing";
+const groupTag =
+  sample.category === "volunteer" || sample.category === "formal"
+    ? "community"
+    : sample.docUrl && sample.category === "academic"
+      ? "research"
+      : "systems";
 ---
 
-<CardTag
-  class:list={["work-card", "glass", { linked: cardHref }]}
-  href={cardHref}
-  target={cardHref ? "_blank" : undefined}
-  rel={cardHref ? "noopener noreferrer" : undefined}
+<article
+  class:list={["work-card", { compact }]}
+  data-category={sample.category}
+  data-group={groupTag}
 >
-  <div class="meta">
-    <span class:list={["badge", sample.category]}>{categoryLabel}</span>
-    <span class="year">{sample.year}</span>
-  </div>
-  <h3>{sample.title}</h3>
-  <p>{sample.summary}</p>
-  <ul class="tags">
-    {sample.tags.map((tag) => <li>{tag}</li>)}
-  </ul>
-  {
-    (hasExternalLinks || docHref) && (
-      <div class="links">
+  <WorkThumbnail sample={sample} />
+
+  <div class="work-body">
+    <div class="work-top">
+      <h3>{sample.title}</h3>
+      <span class="work-year">{sample.year}</span>
+    </div>
+
+    <p class="work-summary">{sample.summary}</p>
+
+    {
+      !compact && (
+        <ul class="tag-row">
+          {sample.tags.map((tag) => <li class="tag">{tag}</li>)}
+        </ul>
+      )
+    }
+
+    <div class="work-foot">
+      <span class:list={["work-cat", { green: isGreenDomain }]}>
+        {categoryLabel}
+      </span>
+
+      <div class="work-links">
         {sample.url && (
-          <a href={sample.url} target="_blank" rel="noopener noreferrer">
-            Live demo
+          <a
+            href={sample.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="work-action"
+          >
+            <span>Live demo</span>
+            <Icon name="arrow-up-right" tone="blue" />
           </a>
         )}
         {sample.repoUrl && (
-          <a href={sample.repoUrl} target="_blank" rel="noopener noreferrer">
-            Repository
+          <a
+            href={sample.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="work-action"
+          >
+            <Icon name="github-logo" tone="blue" />
+            <span>Code</span>
           </a>
         )}
-        {docHref &&
-          (hasExternalLinks ? (
-            <a href={docHref} target="_blank" rel="noopener noreferrer">
-              View PDF
-            </a>
-          ) : (
-            <span class="doc-cue">View PDF →</span>
-          ))}
+        {docHref && (
+          <a
+            href={docHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="work-action"
+          >
+            <Icon name="file-text" tone={isGreenDomain ? "green" : "blue"} />
+            <span>PDF</span>
+          </a>
+        )}
       </div>
-    )
-  }
-</CardTag>
+    </div>
+  </div>
+</article>
 
 <style>
   .work-card {
-    padding: 1.35rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--card-shadow);
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
     height: 100%;
     transition:
-      transform var(--duration) var(--ease-out),
-      box-shadow var(--duration) var(--ease-out),
-      border-color var(--duration) var(--ease-out);
+      transform 220ms var(--ease-out),
+      border-color 200ms var(--ease-out),
+      box-shadow 220ms var(--ease-out);
   }
 
-  .work-card.linked {
-    color: inherit;
+  .work-card.compact {
+    flex: 0 0 min(352px, 84vw);
+    scroll-snap-align: start;
+    height: auto;
   }
 
-  .work-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 14px 36px rgba(58, 122, 163, 0.16), inset 0 1px 0 var(--glass-highlight);
-    border-color: var(--glass-border);
-  }
-
-  .meta {
+  .work-body {
+    padding: 15px 17px 16px;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .badge {
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 0.3rem 0.65rem;
-    border-radius: 999px;
-    background: rgba(143, 196, 230, 0.4);
-    color: var(--blue-600);
-  }
-
-  .badge.creative {
-    background: rgba(245, 233, 184, 0.55);
-    color: #8a7320;
-  }
-
-  .badge.formal {
-    background: rgba(143, 196, 230, 0.35);
-    color: var(--blue-600);
-  }
-
-  .badge.volunteer {
-    background: rgba(168, 201, 160, 0.45);
-    color: #3d6a36;
-  }
-
-  .badge.certifications {
-    background: rgba(245, 233, 184, 0.65);
-    color: #8a5a12;
-  }
-
-  .year {
-    font-size: 0.85rem;
-    color: var(--ink-soft);
-  }
-
-  h3 {
-    font-size: 1.2rem;
-  }
-
-  p {
-    font-size: 0.95rem;
+    flex-direction: column;
+    gap: 8px;
     flex: 1;
   }
 
-  .tags {
-    list-style: none;
+  .work-top {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.25rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
   }
 
-  .tags li {
+  h3 {
+    font-size: 1.12rem;
+    font-weight: 500;
+    line-height: 1.24;
+  }
+
+  .work-year {
+    font-family: var(--font-mono);
     font-size: 0.78rem;
-    color: var(--ink-soft);
-    padding: 0.2rem 0.5rem;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.45);
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
   }
 
-  .links {
+  .work-summary {
+    font-size: 0.9rem;
+    line-height: 1.56;
+    color: var(--ink-muted);
+    flex: 1;
+  }
+
+  .work-card.compact .work-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .work-foot {
+    margin-top: auto;
+    padding-top: 11px;
+    border-top: 1px solid var(--rule);
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 0.35rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid rgba(74, 150, 196, 0.18);
+    font-size: 0.82rem;
   }
 
-  .links a {
-    font-size: 0.88rem;
-    font-weight: 550;
-    color: var(--blue-600);
+  .work-cat {
+    font-weight: 500;
+    color: var(--blue);
   }
 
-  .links a:hover {
-    color: var(--ink);
+  .work-cat.green {
+    color: var(--green);
   }
 
-  .doc-cue {
-    font-size: 0.88rem;
-    font-weight: 550;
-    color: var(--blue-600);
+  .work-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
   }
 
-  .work-card.linked:hover .doc-cue {
-    color: var(--ink);
+  .work-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    padding: 3px 0;
+    transition: color 150ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .work-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--blue-border);
+      box-shadow: var(--card-shadow-hover);
+    }
+
+    .work-action:hover {
+      color: var(--blue-strong);
+    }
   }
 </style>

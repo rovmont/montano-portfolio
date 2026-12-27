@@ -1,122 +1,144 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroIntro from "../components/HeroIntro.astro";
-import ResumePreview from "../components/ResumePreview.astro";
-import SectionSnippet from "../components/SectionSnippet.astro";
 import WorkCard from "../components/WorkCard.astro";
-import CreativeCard from "../components/CreativeCard.astro";
-import YouTubeCard from "../components/YouTubeCard.astro";
-// References and Recommendations snippets are on hold until there's real
-// content — see the commented-out imports and SectionSnippet blocks below.
-// import ReferenceCard from "../components/ReferenceCard.astro";
-// import TestimonialCard from "../components/TestimonialCard.astro";
-import GlassPanel from "../components/GlassPanel.astro";
+import ExperienceAccordion from "../components/ExperienceAccordion.astro";
+import WritingFolio from "../components/WritingFolio.astro";
+import Icon from "../components/Icon.astro";
 import { profile } from "../data/profile";
 import { samples } from "../data/samples";
-import { creativePosts } from "../data/creative";
-// import { references } from "../data/references";
-// import { recommendations } from "../data/recommendations";
 import { withBase } from "../utils/paths";
 
-const samplePreview = ["acad-marikina-hazard", "acad-bus-arb", "acad-profs2pick"]
+const featuredIds = [
+  "acad-marikina-hazard",
+  "acad-emotion-singing",
+  "acad-decimal32",
+  "acad-bus-arb",
+  "acad-profs2pick",
+  "vol-skk",
+];
+
+const featuredWork = featuredIds
   .map((id) => samples.find((s) => s.id === id))
   .filter((s): s is NonNullable<typeof s> => Boolean(s));
-const creativePreview = creativePosts.slice(-2).reverse();
-// const referencePreview = references.slice(0, 2);
-// const recommendationPreview = recommendations.slice(0, 2);
 ---
 
-<BaseLayout
-  title="Home"
-  description={profile.tagline}
->
+<BaseLayout title="Home" description={profile.tagline}>
   <HeroIntro />
 
-  <section class="about container animate-in">
-    <GlassPanel class="about-panel">
-      <span class="section-label">Introduction</span>
-      <h2>Hello</h2>
-      <p>{profile.bio}</p>
-      <p class="meta">{profile.location} · {profile.email} · {profile.phone}</p>
-    </GlassPanel>
+  <!-- Movement [A] — Selected Work (wide horizontal breakout like jansencadorna.com) -->
+  <section class="work-movement" id="work">
+    <div class="spine">
+      <div class="stave-divider" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="movement-head">
+        <div class="movement-title-group">
+          <span class="rehearsal-mark" aria-hidden="true">A</span>
+          <div>
+            <h2>Selected Work</h2>
+            <p class="movement-sub">Research studies, computer architecture tools, and web systems.</p>
+          </div>
+        </div>
+
+        <a class="btn btn-secondary" href={withBase("/work")}>
+          <span>All Work</span>
+          <Icon name="arrow-right" tone="blue" />
+        </a>
+      </div>
+
+      <div class="filter-row" role="tablist" aria-label="Filter selected work">
+        <button class="pill-btn active" type="button" data-work-filter="all">All</button>
+        <button class="pill-btn" type="button" data-work-filter="systems">Systems</button>
+        <button class="pill-btn" type="button" data-work-filter="research">Research</button>
+        <button class="pill-btn" type="button" data-work-filter="community">Community</button>
+      </div>
+    </div>
+
+    <div class="work-strip" id="workStrip">
+      {featuredWork.map((sample) => <WorkCard sample={sample} compact />)}
+    </div>
   </section>
 
-  <ResumePreview />
+  <!-- Movement [B] — Experience & Education -->
+  <ExperienceAccordion />
 
-  <div class="container">
-    <SectionSnippet
-      label="Work"
-      title="Selected work"
-      description="Research papers, course projects, certifications, and live demos from Software Technology."
-      href={withBase("/work")}
-    >
-      {samplePreview.map((sample) => <WorkCard sample={sample} />)}
-    </SectionSnippet>
-
-    <SectionSnippet
-      label="Creative"
-      title="Writing and singing"
-      description="The essays and proses I've written, and the covers I sing on my channel."
-      href={withBase("/creative")}
-    >
-      <YouTubeCard />
-      {creativePreview.map((post) => <CreativeCard post={post} />)}
-    </SectionSnippet>
-
-    {
-      /*
-      References and Recommendations are on hold until there's real content
-      to show. Restore this markup (and the imports/consts above) once
-      src/pages/_references.astro and _recommendations.astro are renamed
-      back to references.astro and recommendations.astro.
-
-      <SectionSnippet
-        label="References"
-        title="People who know the work"
-        description="Placeholder contacts who can speak to collaboration and craft."
-        href={withBase("/references")}
-      >
-        {referencePreview.map((reference) => <ReferenceCard reference={reference} />)}
-      </SectionSnippet>
-
-      <SectionSnippet
-        label="Recommendations"
-        title="Kind words"
-        description="Placeholder testimonials, ready to be swapped for real quotes."
-        href={withBase("/recommendations")}
-      >
-        {
-          recommendationPreview.map((recommendation) => (
-            <TestimonialCard recommendation={recommendation} />
-          ))
-        }
-      </SectionSnippet>
-      */
-    }
-  </div>
+  <!-- Movement [C] — Writing & Singing (links straight into full /creative/[slug] posts) -->
+  <WritingFolio />
 </BaseLayout>
 
+<script>
+  const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-work-filter]"));
+  const cards = Array.from(document.querySelectorAll<HTMLElement>("#workStrip .work-card"));
+
+  function applyWorkFilter(group: string) {
+    filterBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.workFilter === group);
+    });
+    cards.forEach((card) => {
+      const show = group === "all" || card.dataset.group === group;
+      card.style.display = show ? "" : "none";
+    });
+  }
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyWorkFilter(btn.dataset.workFilter ?? "all");
+    });
+  });
+
+  window.addEventListener("portfolio:filter-work", (e) => {
+    const group = (e as CustomEvent<string>).detail;
+    if (group) applyWorkFilter(group);
+  });
+</script>
+
 <style>
-  .about {
-    padding: 0 0 2rem;
+  .work-movement {
+    padding: 36px 0 26px;
+    scroll-margin-top: 86px;
   }
 
-  .about-panel {
-    max-width: 40rem;
+  .movement-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
   }
 
-  .about-panel h2 {
-    font-size: 1.85rem;
-    margin-bottom: 0.65rem;
+  .movement-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
-  .about-panel p {
-    font-size: 1.05rem;
+  h2 {
+    font-size: clamp(1.5rem, 3vw, 1.92rem);
   }
 
-  .meta {
-    margin-top: 1rem;
-    font-size: 0.92rem !important;
-    color: var(--ink-soft) !important;
+  .movement-sub {
+    font-size: 0.92rem;
+    margin-top: 4px;
+  }
+
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .work-strip {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 6px max(20px, calc((100vw - var(--spine)) / 2)) 20px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule-strong) transparent;
   }
 </style>
