@@ -1,15 +1,19 @@
 ---
 /**
  * Celebratory New Year's fireworks canvas.
- * - Initial load: launches a champagne rocket that blooms into "HNY 2027"
- *   formed out of glowing musical notes and pencils, holds briefly, then drifts away.
+ * - Initial load: 4 sequential paired launches (simultaneous left + right):
+ *     Beat 1: H (left)  &  2 (right)
+ *     Beat 2: N (left)  &  0 (right)
+ *     Beat 3: Y (left)  &  2 (right)
+ *     Beat 4: ! (left)  &  7 (right)
+ *   Arranged vertically in a zigzag with slight height overlap, each firework in
+ *   its own single cohesive color (champagne / blue / green), holding bright until
+ *   the entire "HNY!" and "2027" formation is clearly visible together before fading.
  * - Ongoing ambient fireworks:
- *   - Relaxed cadence (~2.8–4.5s between launches).
- *   - Strictly monochrome per firework (all champagne, all blue, or all green).
- *   - Positioned in outer margin corridors so rockets & bursts never cross the
- *     readable 680px text spine (allowed behind opaque cards).
+ *   - Calm cadence (~2.9–4.6s between launches).
+ *   - Strictly monochrome per firework (trigger, trail, sparks, notes & pencils).
+ *   - Confined to outer margin corridors outside the 680px readable text spine.
  *   - Never launches on the same side more than twice in a row.
- *   - Luminous glowing trigger head shedding same-color sparks & tiny notes.
  * - Adapts to Light & Dark modes and pauses under prefers-reduced-motion.
  */
 ---
@@ -45,8 +49,10 @@
       theme: ColorTheme;
       trail: { x: number; y: number }[];
       shedTick: number;
-      kind: "hny" | "ambient";
-      hnyLines?: string[];
+      kind: "glyph" | "ambient";
+      glyphChar?: string;
+      glyphCell?: number;
+      holdUntil?: number;
       maxBurstRadius: number;
     }
 
@@ -64,7 +70,6 @@
       kind: ShapeKind;
       gravity: number;
       drag: number;
-      /** Optional formation target for the opening HNY 2027 skywriting burst */
       tx?: number;
       ty?: number;
       holdUntil?: number;
@@ -79,15 +84,15 @@
       color: string;
     }
 
-    // Crisp 5x5 dot-matrix glyphs for "HNY 2027"
+    // Crisp 5x5 dot-matrix glyphs for H, N, Y, !, 2, 0, 7
     const GLYPHS: Record<string, string[]> = {
       H: ["#...#", "#...#", "#####", "#...#", "#...#"],
       N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
       Y: ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+      "!": ["..#..", "..#..", "..#..", ".....", "..#.."],
       "2": [".###.", "#...#", "..##.", ".#...", "#####"],
       "0": [".###.", "#..##", "#.#.#", "##..#", ".###."],
       "7": ["#####", "....#", "...#.", "..#..", "..#.."],
-      " ": ["...", "...", "...", "...", "..."],
     };
 
     let w = 0;
@@ -99,6 +104,7 @@
     let rafId = 0;
     let nextLaunchAt = 0;
     let running = !reducedMotion.matches;
+    let openingTimers: number[] = [];
 
     let lastSide: Side | null = null;
     let sameSideStreak = 0;
@@ -159,12 +165,6 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    /**
-     * Compute a safe X corridor and burst radius strictly outside the 680px text spine.
-     * On desktop (w > 860), rockets stay cleanly inside left/right outer margins so
-     * bursts do not cross over body copy (they may pass behind solid cards).
-     * On narrow screens, bursts stay high in the upper corner sky with compact spread.
-     */
     function computeSafeZone(side: Side): { x: number; targetY: number; maxRadius: number } {
       const spineHalf = 340;
       const marginW = (w - spineHalf * 2) / 2;
@@ -181,75 +181,118 @@
         return { x, targetY, maxRadius };
       }
 
-      // Tablet / mobile: keep rockets on outer upper edges above/beside content
       const edgeOffset = Math.max(38, w * 0.14);
       const x = side === "left" ? edgeOffset : w - edgeOffset;
       const targetY = Math.min(132, h * 0.15) + Math.random() * 30;
       return { x, targetY, maxRadius: 42 };
     }
 
+    function clearOpeningTimers() {
+      openingTimers.forEach((id) => window.clearTimeout(id));
+      openingTimers = [];
+    }
+
+    /**
+     * Launch 4 sequential paired fireworks (simultaneous Left & Right):
+     *   Left (vertical zigzag):  H, N, Y, !
+     *   Right (vertical zigzag): 2, 0, 2, 7
+     * All 8 letters share a synchronized holdUntil timestamp so the entire
+     * "HNY!" and "2027" display stays clearly visible together before drifting away.
+     */
     function launchHnyOpening() {
-      const theme = getTheme("champagne");
+      clearOpeningTimers();
+
       const spineHalf = 340;
       const marginW = (w - spineHalf * 2) / 2;
+      const hasWideMargins = marginW >= 145;
+
+      // Sizing & zigzag geometry with intentional slight vertical overlap
+      const cell = hasWideMargins
+        ? Math.min(14.5, Math.max(9.5, marginW * 0.042))
+        : Math.min(8.5, Math.max(6.2, w * 0.018));
+
+      // Visual height of a 5-row glyph including note stems is ~5.6 * cell;
+      // stepping by ~4.45 * cell creates a crisp vertical height overlap without muddying shapes
+      const stepY = cell * 4.55;
+      const topY = hasWideMargins
+        ? Math.max(125, Math.min(185, h * 0.19))
+        : Math.max(108, Math.min(140, h * 0.15));
+
+      const leftBaseX = hasWideMargins ? marginW * 0.5 : Math.max(46, w * 0.17);
+      const rightBaseX = hasWideMargins ? w - marginW * 0.5 : Math.min(w - 46, w * 0.83);
+      const zigX = hasWideMargins ? Math.min(54, Math.max(24, marginW * 0.15)) : Math.min(16, w * 0.04);
+
+      const pairs: {
+        leftChar: string;
+        rightChar: string;
+        leftTone: FireworkTone;
+        rightTone: FireworkTone;
+        zigSign: number;
+      }[] = [
+        { leftChar: "H", rightChar: "2", leftTone: "champagne", rightTone: "blue", zigSign: -1 },
+        { leftChar: "N", rightChar: "0", leftTone: "blue", rightTone: "green", zigSign: 1 },
+        { leftChar: "Y", rightChar: "2", leftTone: "green", rightTone: "champagne", zigSign: -1 },
+        { leftChar: "!", rightChar: "7", leftTone: "champagne", rightTone: "blue", zigSign: 1 },
+      ];
+
+      const pairIntervalMs = 460;
+      const climbFrames = 36;
+      const startNow = performance.now();
+      // Last pair launches at ~1380ms, bursts at ~2000ms, locks by ~2350ms ->
+      // hold all 8 letters clearly until ~4950ms (~2.6s full display together)
+      const sharedHoldUntil = startNow + 4950;
       const startY = h + 10;
 
-      if (marginW >= 180) {
-        // Desktop: frame the hero cleanly with "HNY" in the open left sky & "2027" in the open right sky
-        const targetY = Math.max(150, Math.min(240, h * 0.25));
-        const frames = 42;
-        const leftX = Math.max(110, marginW * 0.5);
-        const rightX = Math.min(w - 110, w - marginW * 0.5);
+      pairs.forEach((pair, idx) => {
+        const delay = idx * pairIntervalMs;
+        const targetY = topY + idx * stepY;
+        const leftX = leftBaseX + pair.zigSign * zigX;
+        // Mirrored zigzag on the right side for visual symmetry
+        const rightX = rightBaseX - pair.zigSign * zigX;
 
-        rockets.push(
-          {
-            x: leftX,
-            y: startY,
-            vx: 0,
-            vy: -((startY - targetY) / frames),
-            targetY,
-            theme,
-            trail: [],
-            shedTick: 0,
-            kind: "hny",
-            hnyLines: ["HNY"],
-            maxBurstRadius: Math.min(130, marginW * 0.44),
-          },
-          {
-            x: rightX,
-            y: startY + 34,
-            vx: 0,
-            vy: -((startY + 34 - targetY) / (frames + 4)),
-            targetY,
-            theme,
-            trail: [],
-            shedTick: 0,
-            kind: "hny",
-            hnyLines: ["2027"],
-            maxBurstRadius: Math.min(130, marginW * 0.44),
-          }
-        );
-      } else {
-        // Compact viewports: crisp skywriting centered near the upper sky
-        const targetY = Math.max(104, Math.min(136, h * 0.15));
-        const frames = 40;
-        rockets.push({
-          x: w * 0.5,
-          y: startY,
-          vx: 0,
-          vy: -((startY - targetY) / frames),
-          targetY,
-          theme,
-          trail: [],
-          shedTick: 0,
-          kind: "hny",
-          hnyLines: ["HNY", "2027"],
-          maxBurstRadius: 96,
-        });
-      }
+        const timerId = window.setTimeout(() => {
+          if (!running || document.hidden) return;
+          const vy = -((startY - targetY) / climbFrames);
 
-      // After the HNY 2027 opening fades (~5s), begin calm outer-margin ambient fireworks
-      nextLaunchAt = performance.now() + 5000;
+          rockets.push(
+            {
+              x: leftX,
+              y: startY,
+              vx: 0,
+              vy,
+              targetY,
+              theme: getTheme(pair.leftTone),
+              trail: [],
+              shedTick: 0,
+              kind: "glyph",
+              glyphChar: pair.leftChar,
+              glyphCell: cell,
+              holdUntil: sharedHoldUntil,
+              maxBurstRadius: cell * 3.5,
+            },
+            {
+              x: rightX,
+              y: startY,
+              vx: 0,
+              vy,
+              targetY,
+              theme: getTheme(pair.rightTone),
+              trail: [],
+              shedTick: 0,
+              kind: "glyph",
+              glyphChar: pair.rightChar,
+              glyphCell: cell,
+              holdUntil: sharedHoldUntil,
+              maxBurstRadius: cell * 3.5,
+            }
+          );
+        }, delay);
+
+        openingTimers.push(timerId);
+      });
+
+      // Begin relaxed outer-margin ambient fireworks after HNY! 2027 finishes fading
+      nextLaunchAt = startNow + 6800;
     }
 
     function launchAmbientRocket() {
@@ -263,7 +306,7 @@
       rockets.push({
         x: zone.x,
         y: startY,
-        vx: 0, // straight vertical rise keeps it strictly inside the safe outer corridor
+        vx: 0,
         vy: -(dist / frames),
         targetY: zone.targetY,
         theme,
@@ -276,15 +319,14 @@
 
     function shedAscentEmbers(r: Rocket) {
       const dark = isDark();
-      // Same-color glowing fire spark falling off the rising trigger head
       particles.push({
         x: r.x + (Math.random() - 0.5) * 4,
         y: r.y + 4,
-        vx: (Math.random() - 0.5) * 0.75,
-        vy: 0.65 + Math.random() * 1.05,
+        vx: (Math.random() - 0.5) * 0.7,
+        vy: 0.65 + Math.random() * 1.0,
         alpha: dark ? 0.9 : 0.75,
-        decay: 0.028 + Math.random() * 0.016,
-        size: 1.9 + Math.random() * 1.3,
+        decay: 0.03 + Math.random() * 0.015,
+        size: 1.9 + Math.random() * 1.2,
         rot: 0,
         vrot: 0,
         theme: r.theme,
@@ -293,16 +335,15 @@
         drag: 0.97,
       });
 
-      // Periodically shed a tiny glowing musical note in the exact same color
       if (r.shedTick % 6 === 0) {
         particles.push({
           x: r.x + (Math.random() - 0.5) * 8,
           y: r.y + 6,
-          vx: (Math.random() - 0.5) * 0.85,
-          vy: 0.45 + Math.random() * 0.8,
-          alpha: dark ? 0.86 : 0.68,
-          decay: 0.017 + Math.random() * 0.008,
-          size: 5.4 + Math.random() * 1.8,
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: 0.45 + Math.random() * 0.75,
+          alpha: dark ? 0.85 : 0.68,
+          decay: 0.019 + Math.random() * 0.008,
+          size: 5.2 + Math.random() * 1.6,
           rot: (Math.random() - 0.5) * 0.5,
           vrot: (Math.random() - 0.5) * 0.03,
           theme: r.theme,
@@ -313,102 +354,75 @@
       }
     }
 
-    function buildTextPoints(lines: string[], centerX: number, centerY: number, cell: number): { x: number; y: number }[] {
-      const pts: { x: number; y: number }[] = [];
-      const lineGap = cell * 7.2;
-      const totalH = (lines.length - 1) * lineGap + 4 * cell;
-      const startY = centerY - totalH / 2;
-
-      lines.forEach((line, li) => {
-        const chars = line.split("");
-        const charWidths = chars.map((ch) => (GLYPHS[ch]?.[0].length ?? 3));
-        const charGap = 1.8;
-        const totalUnits =
-          charWidths.reduce((a, b) => a + b, 0) + Math.max(0, chars.length - 1) * charGap;
-        let cursorX = centerX - (totalUnits * cell) / 2;
-        const lineY = startY + li * lineGap;
-
-        chars.forEach((ch, ci) => {
-          const grid = GLYPHS[ch];
-          if (grid) {
-            for (let row = 0; row < grid.length; row++) {
-              for (let col = 0; col < grid[row].length; col++) {
-                if (grid[row][col] === "#") {
-                  pts.push({
-                    x: cursorX + col * cell,
-                    y: lineY + row * cell,
-                  });
-                }
-              }
-            }
-          }
-          cursorX += (charWidths[ci] + charGap) * cell;
-        });
-      });
-
-      return pts;
-    }
-
-    function burstHny2027(r: Rocket) {
+    function burstGlyph(r: Rocket) {
       const dark = isDark();
-      const now = performance.now();
+      const ch = r.glyphChar ?? "H";
+      const cell = r.glyphCell ?? 11;
+      const grid = GLYPHS[ch];
+      if (!grid) return;
 
       flashes.push({
         x: r.x,
         y: r.y,
-        radius: 8,
-        maxRadius: 84,
-        alpha: dark ? 0.46 : 0.32,
+        radius: 6,
+        maxRadius: Math.max(58, cell * 4.8),
+        alpha: dark ? 0.48 : 0.34,
         color: r.theme.glow,
       });
 
-      const lines = r.hnyLines ?? ["HNY", "2027"];
-      const longestLine = Math.max(...lines.map((l) => l.length));
-      const approxUnits = longestLine * 6.8;
-      const availableW = Math.max(150, r.maxBurstRadius * 2.15);
-      const cell = Math.min(11, Math.max(6.2, availableW / approxUnits));
-      const points = buildTextPoints(lines, r.x, r.y, cell);
+      const rows = grid.length;
+      const cols = grid[0].length;
+      const startX = r.x - ((cols - 1) * cell) / 2;
+      const startY = r.y - ((rows - 1) * cell) / 2;
+      const holdUntil = r.holdUntil ?? performance.now() + 2600;
 
-      points.forEach((pt, idx) => {
-        const mod = idx % 3;
-        const kind: ShapeKind = mod === 0 ? "eighth" : mod === 1 ? "pencil" : "beamed";
-        particles.push({
-          x: r.x + (Math.random() - 0.5) * 12,
-          y: r.y + (Math.random() - 0.5) * 12,
-          vx: (Math.random() - 0.5) * 0.45,
-          vy: (Math.random() - 0.5) * 0.45,
-          alpha: dark ? 0.96 : 0.84,
-          decay: 0.0095 + Math.random() * 0.004,
-          size: Math.min(6.4, Math.max(5.0, cell * 0.66)),
-          rot: (Math.random() - 0.5) * 0.25,
-          vrot: (Math.random() - 0.5) * 0.012,
-          theme: r.theme,
-          kind,
-          gravity: 0.022,
-          drag: 0.985,
-          tx: pt.x,
-          ty: pt.y,
-          holdUntil: now + 2350 + Math.random() * 240,
-        });
-      });
+      let idx = 0;
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          if (grid[row][col] !== "#") continue;
+          const mod = idx % 3;
+          const kind: ShapeKind = mod === 0 ? "eighth" : mod === 1 ? "pencil" : "beamed";
+          idx += 1;
 
-      for (let i = 0; i < 12; i++) {
-        const angle = (Math.PI * 2 * i) / 12;
-        const speed = 1.4 + Math.random() * 1.2;
+          particles.push({
+            x: r.x + (Math.random() - 0.5) * 8,
+            y: r.y + (Math.random() - 0.5) * 8,
+            vx: 0,
+            vy: 0,
+            alpha: dark ? 0.96 : 0.86,
+            decay: 0.011 + Math.random() * 0.004,
+            size: Math.min(7.6, Math.max(5.2, cell * 0.56)),
+            rot: (Math.random() - 0.5) * 0.24,
+            vrot: (Math.random() - 0.5) * 0.012,
+            theme: r.theme, // Single color matching the rocket trigger
+            kind,
+            gravity: 0.022,
+            drag: 0.985,
+            tx: startX + col * cell,
+            ty: startY + row * cell,
+            holdUntil: holdUntil + Math.random() * 220,
+          });
+        }
+      }
+
+      // Crisp matching single-color spark ring at detonation
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8;
+        const speed = 1.2 + Math.random() * 0.9;
         particles.push({
           x: r.x,
           y: r.y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           alpha: dark ? 0.85 : 0.65,
-          decay: 0.018 + Math.random() * 0.008,
+          decay: 0.022 + Math.random() * 0.008,
           size: 2.0 + Math.random() * 1.1,
           rot: 0,
           vrot: 0,
           theme: r.theme,
           kind: "spark",
           gravity: 0.025,
-          drag: 0.96,
+          drag: 0.955,
         });
       }
     }
@@ -425,7 +439,6 @@
         color: r.theme.glow,
       });
 
-      // Scale burst velocity so radial spread stays strictly inside the safe outer corridor
       const speedCap = Math.max(1.15, r.maxBurstRadius / 34);
       const count = 16 + Math.floor(Math.random() * 6);
       const burstTheme = Math.random();
@@ -456,14 +469,13 @@
           size: kind === "spark" ? 2.1 + Math.random() * 1.4 : 7.8 + Math.random() * 2.8,
           rot: (Math.random() - 0.5) * 0.7,
           vrot: (Math.random() - 0.5) * 0.024,
-          theme: r.theme, // Strictly single color matching the trigger!
+          theme: r.theme,
           kind,
           gravity: 0.028,
           drag: 0.976,
         });
       }
 
-      // Inner matching sparks (same single color)
       for (let j = 0; j < 8; j++) {
         const angle = (Math.PI * 2 * j) / 8 + Math.random() * 0.3;
         const speed = (0.28 + Math.random() * 0.35) * speedCap;
@@ -488,7 +500,6 @@
     function drawRocketHead(r: Rocket) {
       const dark = isDark();
 
-      // Same-color glowing comet trail
       for (let t = 0; t < r.trail.length; t++) {
         const pt = r.trail[t];
         const ratio = (t + 1) / r.trail.length;
@@ -501,7 +512,6 @@
         ctx.restore();
       }
 
-      // Same-color radiant glowing fire halo
       const halo = ctx.createRadialGradient(r.x, r.y, 0.5, r.x, r.y, 17);
       halo.addColorStop(0, r.theme.core);
       halo.addColorStop(0.38, r.theme.glow);
@@ -607,13 +617,11 @@
       if (!running) return;
       ctx.clearRect(0, 0, w, h);
 
-      // Calm post-opening cadence (~2.8–4.5s between launches)
       if (now >= nextLaunchAt && rockets.length < 1 && particles.length < 150) {
         launchAmbientRocket();
         nextLaunchAt = now + 2900 + Math.random() * 1700;
       }
 
-      // Detonation bloom flashes
       for (let i = flashes.length - 1; i >= 0; i--) {
         const f = flashes[i];
         f.radius += (f.maxRadius - f.radius) * 0.16;
@@ -634,7 +642,6 @@
         ctx.restore();
       }
 
-      // Rising rockets
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.trail.push({ x: r.x, y: r.y });
@@ -645,31 +652,28 @@
         r.vy *= 0.989;
         r.shedTick += 1;
 
-        if (r.shedTick % 2 === 0 && particles.length < 220) {
+        if (r.shedTick % 2 === 0 && particles.length < 280) {
           shedAscentEmbers(r);
         }
 
         drawRocketHead(r);
 
         if (r.y <= r.targetY || r.vy > -1.35) {
-          if (r.kind === "hny") burstHny2027(r);
+          if (r.kind === "glyph") burstGlyph(r);
           else burstAmbient(r);
           rockets.splice(i, 1);
         }
       }
 
-      // Particles (both formation "HNY 2027" particles and ambient bursts)
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
 
         if (p.tx !== undefined && p.ty !== undefined && p.holdUntil !== undefined) {
           if (now < p.holdUntil) {
-            // Smoothly ease into exact HNY 2027 glyph position & gently shimmer
-            p.x += (p.tx - p.x) * 0.13;
-            p.y += (p.ty - p.y) * 0.13;
+            p.x += (p.tx - p.x) * 0.15;
+            p.y += (p.ty - p.y) * 0.15;
             p.rot += p.vrot * 0.35;
           } else {
-            // Release formation into gentle downward float & fade
             p.tx = undefined;
             p.ty = undefined;
             p.vx = (Math.random() - 0.5) * 0.55;
@@ -727,6 +731,7 @@
 
     function stop() {
       running = false;
+      clearOpeningTimers();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
