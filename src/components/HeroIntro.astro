@@ -13,12 +13,19 @@ const resumeHref = withBase(profile.resumePdfPath);
     <div class="overture-copy">
       <h1 class="hero-name">{profile.name}</h1>
 
-      <p class="hero-intro">
-        I study <strong>Software Technology</strong> with a minor in <strong>Data Science</strong> at{" "}
-        <strong>De La Salle University</strong>, drawn to human-centered computing and building systems that feel
-        thoughtful and accessible. I learn best by looking inward as much as outward—asking what a system asks of
-        the people who use it, and what my own principles ask of the work I put into it. Away from code, that same
-        instinct carries into prose writing and choral music, singing with both the{" "}
+      <p class="hero-intro hero-intro-desktop">
+        I’m a <strong>fourth-year Software Technology</strong> student with a minor in{" "}
+        <strong>Data Science</strong> at <strong>De La Salle University</strong>, drawn to human-centered computing
+        and building systems that feel thoughtful and accessible. I learn best by looking inward as much as
+        outward—asking what a system asks of the people who use it, and what my own principles ask of the work I put
+        into it. Away from code, that same instinct carries into prose writing and choral music, singing with both the{" "}
+        <strong>De La Salle University Chorale</strong> and the <strong>Philippine Vocal Ensemble</strong>.
+      </p>
+
+      <p class="hero-intro hero-intro-mobile">
+        I’m a <strong>fourth-year Software Technology</strong> student with a minor in{" "}
+        <strong>Data Science</strong> at <strong>De La Salle University</strong>, focused on building human-centered,
+        accessible systems. Away from code, I write prose and sing with the{" "}
         <strong>De La Salle University Chorale</strong> and the <strong>Philippine Vocal Ensemble</strong>.
       </p>
 
@@ -96,21 +103,23 @@ const resumeHref = withBase(profile.resumePdfPath);
   .overture-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 36px;
+    gap: 32px;
     align-items: center;
   }
 
+  /* Keep full name on a single crisp line unless genuinely constrained on ultra-narrow screens */
   .hero-name {
-    font-size: clamp(2.15rem, 4.8vw, 3.15rem);
+    font-size: clamp(1.78rem, 3.6vw, 2.58rem);
     font-weight: 500;
-    line-height: 1.06;
+    line-height: 1.08;
     letter-spacing: -0.026em;
     margin-bottom: 16px;
+    white-space: nowrap;
   }
 
   .hero-intro {
-    font-size: 1.01rem;
-    line-height: 1.68;
+    font-size: 1rem;
+    line-height: 1.66;
     color: var(--ink-muted);
     max-width: 52ch;
     margin-bottom: 24px;
@@ -119,6 +128,10 @@ const resumeHref = withBase(profile.resumePdfPath);
   .hero-intro strong {
     color: var(--ink);
     font-weight: 500;
+  }
+
+  .hero-intro-mobile {
+    display: none;
   }
 
   .hero-bar {
@@ -144,13 +157,38 @@ const resumeHref = withBase(profile.resumePdfPath);
   @media (max-width: 720px) {
     .overture-grid {
       grid-template-columns: 1fr;
-      gap: 26px;
+      gap: 24px;
     }
 
     .portrait-col {
       order: -1;
-      justify-content: flex-start;
-      padding-left: 8px;
+      justify-content: center;
+    }
+
+    .hero-name {
+      font-size: clamp(1.72rem, 7.6vw, 2.4rem);
+      text-align: center;
+    }
+
+    .hero-intro-desktop {
+      display: none;
+    }
+
+    .hero-intro-mobile {
+      display: block;
+      text-align: center;
+      margin-inline: auto;
+    }
+
+    .hero-bar {
+      justify-content: center;
+    }
+  }
+
+  /* Allow graceful wrap only on very narrow screens (< 345px) */
+  @media (max-width: 344px) {
+    .hero-name {
+      white-space: normal;
     }
   }
 </style>

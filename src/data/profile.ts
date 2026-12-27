@@ -9,7 +9,7 @@ export type GalleryPhoto = {
 export const profile = {
   name: "Rovin Niño Montaño",
   tagline: "Still learning what it means to build well, both for systems and for myself.",
-  bio: "I study Software Technology with a minor in Data Science at De La Salle University, drawn to human-centered computing and building systems that feel thoughtful and accessible. I learn best by looking inward as much as outward—asking what a system asks of the people who use it, and what my own principles ask of the work I put into it. Away from code, that same instinct carries into prose writing and choral music, singing with both the De La Salle University Chorale and the Philippine Vocal Ensemble.",
+  bio: "I’m a fourth-year Software Technology student with a minor in Data Science at De La Salle University, drawn to human-centered computing and building systems that feel thoughtful and accessible. I learn best by looking inward as much as outward—asking what a system asks of the people who use it, and what my own principles ask of the work I put into it. Away from code, that same instinct carries into prose writing and choral music, singing with both the De La Salle University Chorale and the Philippine Vocal Ensemble.",
   location: "General Trias, Cavite",
   email: "rovinmontano@hotmail.com",
   phone: "(+63) 991-539-6288",

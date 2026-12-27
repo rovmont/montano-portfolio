@@ -55,13 +55,9 @@ const groupTag =
 
     <p class="work-summary">{sample.summary}</p>
 
-    {
-      !compact && (
-        <ul class="tag-row">
-          {sample.tags.map((tag) => <li class="tag">{tag}</li>)}
-        </ul>
-      )
-    }
+    <ul class:list={["tag-row", "work-tags", { "mobile-only-tags": compact }]}>
+      {sample.tags.map((tag) => <li class="tag">{tag}</li>)}
+    </ul>
 
     <div class="work-foot">
       <span class:list={["work-cat", { green: isGreenDomain }]}>
@@ -136,7 +132,6 @@ const groupTag =
     height: auto;
   }
 
-  /* Horizontal single-item feature layout (for 1-card categories on /work) */
   .work-card.featured {
     display: grid;
     grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
@@ -185,13 +180,16 @@ const groupTag =
     color: var(--ink-muted);
   }
 
-  /* Prevent Safari from leaking a 4th line under -webkit-line-clamp when flex-grown */
   .work-card.compact .work-summary {
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
     flex: 0 0 auto;
+  }
+
+  .mobile-only-tags {
+    display: none;
   }
 
   .work-foot {
@@ -257,6 +255,33 @@ const groupTag =
       min-height: 0;
       border-right: 0;
       border-bottom: 1px solid var(--rule);
+    }
+  }
+
+  /* Mobile: omit descriptions and lock tags cleanly to a single row of whole pills */
+  @media (max-width: 640px) {
+    .work-summary {
+      display: none !important;
+    }
+
+    .mobile-only-tags {
+      display: flex;
+    }
+
+    .work-tags {
+      flex-wrap: wrap;
+      column-gap: 6px;
+      row-gap: 10px;
+      max-height: 28px;
+      overflow: hidden;
+      align-items: flex-start;
+    }
+
+    .work-tags .tag {
+      white-space: nowrap;
+      line-height: 1.25;
+      padding: 4px 9px;
+      flex-shrink: 0;
     }
   }
 </style>

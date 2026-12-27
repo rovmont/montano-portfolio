@@ -1,9 +1,13 @@
 ---
 /**
- * Ambient New Year's fireworks background canvas.
- * Gently launches quiet rockets along the outer margins that bloom into
- * tiny engraved musical notes and pencils — theme-aware for Light & Dark modes,
- * automatically paused under prefers-reduced-motion or hidden tabs.
+ * Celebratory New Year's fireworks canvas.
+ * - Opens with a grand staggered multi-firework salvo on initial page load.
+ * - Keeps an active relay cadence afterward: whenever a firework bursts,
+ *   the next luminous rocket launches shortly after.
+ * - Each climbing rocket has a glowing fiery ember head that sheds warm falling
+ *   sparks and tiny glowing musical notes before bursting into radiant notes,
+ *   pencils, and golden sparks.
+ * - Adapts cleanly to Light & Dark modes and pauses under prefers-reduced-motion.
  */
 ---
 
@@ -18,7 +22,7 @@
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    type ShapeKind = "eighth" | "beamed" | "pencil" | "spark";
+    type ShapeKind = "eighth" | "beamed" | "pencil" | "spark" | "mini-note";
 
     interface Rocket {
       x: number;
@@ -27,7 +31,10 @@
       vy: number;
       targetY: number;
       color: string;
+      glowColor: string;
       trail: { x: number; y: number }[];
+      shedTick: number;
+      scale: number;
     }
 
     interface Particle {
@@ -41,7 +48,19 @@
       rot: number;
       vrot: number;
       color: string;
+      glowColor: string;
       kind: ShapeKind;
+      gravity: number;
+      drag: number;
+    }
+
+    interface Flash {
+      x: number;
+      y: number;
+      radius: number;
+      maxRadius: number;
+      alpha: number;
+      color: string;
     }
 
     let w = 0;
@@ -49,18 +68,37 @@
     let dpr = 1;
     let rockets: Rocket[] = [];
     let particles: Particle[] = [];
+    let flashes: Flash[] = [];
     let rafId = 0;
     let nextLaunchAt = 0;
     let running = !reducedMotion.matches;
+    let salvoTimers: number[] = [];
 
     function isDark() {
       return document.documentElement.getAttribute("data-theme") === "dark";
     }
 
-    function palette(): string[] {
+    interface ColorPair {
+      main: string;
+      glow: string;
+    }
+
+    function palette(): ColorPair[] {
       return isDark()
-        ? ["#6db8e8", "#5cc7a3", "#e6cf99", "#92ccf0", "#81d9ba"]
-        : ["#1b5e8a", "#21735c", "#3a7aa3", "#2d8a70", "#9c7b38"];
+        ? [
+            { main: "#ffd87a", glow: "#ffae34" }, // warm New Year gold fire
+            { main: "#78c6f7", glow: "#3da2e8" }, // luminous slate cerulean
+            { main: "#68dbb3", glow: "#2eb88a" }, // bright seafoam verdigris
+            { main: "#ffb969", glow: "#ff7e2e" }, // festive amber ember
+            { main: "#a5dcff", glow: "#58b1ed" }, // ice blue sparkle
+          ]
+        : [
+            { main: "#d98218", glow: "#f5b041" }, // warm golden fire visible on vellum
+            { main: "#1b5e8a", glow: "#4a9bd1" }, // deep slate-blue
+            { main: "#21735c", glow: "#48b392" }, // pine verdigris
+            { main: "#c4631c", glow: "#f2994a" }, // burnt amber ember
+            { main: "#2c7fb3", glow: "#6eb5e2" }, // clear cerulean
+          ];
     }
 
     function resize() {
@@ -72,87 +110,243 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    /** Pick an X coordinate preferring the calm outer margins on desktop. */
-    function pickLaunchX(): number {
-      if (w > 980) {
-        const marginWidth = Math.max(120, (w - 720) / 2);
-        const leftSide = Math.random() < 0.5;
-        return leftSide
-          ? 48 + Math.random() * Math.max(40, marginWidth - 64)
-          : w - 48 - Math.random() * Math.max(40, marginWidth - 64);
+    function pickLaunchX(preferZone?: "left" | "right" | "any"): number {
+      if (w > 960 && preferZone !== "any") {
+        const margin = Math.max(130, (w - 680) / 2);
+        const side = preferZone ?? (Math.random() < 0.5 ? "left" : "right");
+        return side === "left"
+          ? 42 + Math.random() * Math.max(60, margin - 48)
+          : w - 42 - Math.random() * Math.max(60, margin - 48);
       }
-      return 40 + Math.random() * Math.max(40, w - 80);
+      return 36 + Math.random() * Math.max(60, w - 72);
     }
 
-    function launchRocket(customX?: number, customTargetY?: number) {
+    function launchRocket(opts?: { x?: number; targetY?: number; zone?: "left" | "right" | "any"; scale?: number }) {
       const colors = palette();
-      const x = customX ?? pickLaunchX();
-      const targetY = customTargetY ?? h * (0.16 + Math.random() * 0.34);
-      const startY = h + 10;
+      const pick = colors[Math.floor(Math.random() * colors.length)];
+      const x = opts?.x ?? pickLaunchX(opts?.zone);
+      const targetY = opts?.targetY ?? h * (0.14 + Math.random() * 0.34);
+      const startY = h + 8;
       const dist = startY - targetY;
-      const frames = 44 + Math.random() * 18;
+      const frames = 40 + Math.random() * 14;
+
       rockets.push({
         x,
         y: startY,
-        vx: (Math.random() - 0.5) * 0.65,
+        vx: (Math.random() - 0.5) * 0.85,
         vy: -(dist / frames),
         targetY,
-        color: colors[Math.floor(Math.random() * colors.length)],
+        color: pick.main,
+        glowColor: pick.glow,
         trail: [],
+        shedTick: 0,
+        scale: opts?.scale ?? 1,
       });
     }
 
-    function burst(x: number, y: number, primaryColor: string) {
-      const colors = palette();
-      const count = 14 + Math.floor(Math.random() * 7);
-      const burstTheme = Math.random();
-      // Alternate between musical-note bursts, pencil bursts, and mixed creative bursts
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
-        const speed = 1.05 + Math.random() * 1.95;
-        let kind: ShapeKind = "spark";
-        if (i % 2 === 0) {
-          if (burstTheme < 0.45) {
-            kind = Math.random() < 0.55 ? "eighth" : "beamed";
-          } else if (burstTheme < 0.78) {
-            kind = "pencil";
-          } else {
-            const pick = Math.random();
-            kind = pick < 0.4 ? "eighth" : pick < 0.72 ? "pencil" : "beamed";
-          }
-        }
+    function launchGrandOpening() {
+      salvoTimers.forEach((id) => window.clearTimeout(id));
+      salvoTimers = [];
+
+      // Festive 6-rocket opening volley across the sky (staggered over 1.35s)
+      const salvo: { delay: number; zone: "left" | "right" | "any"; yRatio: number; scale: number }[] = [
+        { delay: 80, zone: "left", yRatio: 0.24, scale: 1.15 },
+        { delay: 260, zone: "right", yRatio: 0.2, scale: 1.15 },
+        { delay: 520, zone: "left", yRatio: 0.36, scale: 1.0 },
+        { delay: 760, zone: "right", yRatio: 0.32, scale: 1.05 },
+        { delay: 1050, zone: "any", yRatio: 0.17, scale: 1.2 },
+        { delay: 1320, zone: "left", yRatio: 0.28, scale: 1.0 },
+      ];
+
+      salvo.forEach((s) => {
+        const id = window.setTimeout(() => {
+          if (!running || document.hidden) return;
+          launchRocket({ zone: s.zone, targetY: h * s.yRatio, scale: s.scale });
+        }, s.delay);
+        salvoTimers.push(id);
+      });
+
+      nextLaunchAt = performance.now() + 2200;
+    }
+
+    function shedAscentEmbers(r: Rocket) {
+      const dark = isDark();
+      // Always shed glowing fire sparks behind the rising trigger
+      particles.push({
+        x: r.x + (Math.random() - 0.5) * 4,
+        y: r.y + 4,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: 0.6 + Math.random() * 1.1,
+        alpha: dark ? 0.92 : 0.78,
+        decay: 0.028 + Math.random() * 0.016,
+        size: 1.9 + Math.random() * 1.4,
+        rot: 0,
+        vrot: 0,
+        color: dark ? "#ffe49e" : "#e08b1b",
+        glowColor: "#ff9d2e",
+        kind: "spark",
+        gravity: 0.045,
+        drag: 0.97,
+      });
+
+      // Every few frames, shed a tiny glowing musical note drifting downward off the rising head
+      if (r.shedTick % 6 === 0) {
         particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.35,
-          alpha: isDark() ? 0.78 : 0.52,
-          decay: 0.0052 + Math.random() * 0.0038,
-          size: kind === "spark" ? 2.1 + Math.random() * 1.4 : 7.5 + Math.random() * 3.5,
-          rot: (Math.random() - 0.5) * 0.8,
-          vrot: (Math.random() - 0.5) * 0.025,
-          color: Math.random() < 0.65 ? primaryColor : colors[Math.floor(Math.random() * colors.length)],
-          kind,
+          x: r.x + (Math.random() - 0.5) * 8,
+          y: r.y + 6,
+          vx: (Math.random() - 0.5) * 1.1,
+          vy: 0.45 + Math.random() * 0.85,
+          alpha: dark ? 0.88 : 0.68,
+          decay: 0.016 + Math.random() * 0.008,
+          size: 5.5 + Math.random() * 2,
+          rot: (Math.random() - 0.5) * 0.5,
+          vrot: (Math.random() - 0.5) * 0.03,
+          color: r.color,
+          glowColor: r.glowColor,
+          kind: "mini-note",
+          gravity: 0.032,
+          drag: 0.98,
         });
       }
     }
 
-    function drawEighthNote(p: Particle) {
-      const s = p.size * 0.72;
+    function burst(r: Rocket) {
+      const colors = palette();
+      const dark = isDark();
+
+      // Warm luminous flash bloom at detonation point
+      flashes.push({
+        x: r.x,
+        y: r.y,
+        radius: 6,
+        maxRadius: 68 * r.scale,
+        alpha: dark ? 0.48 : 0.34,
+        color: r.glowColor,
+      });
+
+      const count = Math.round((18 + Math.floor(Math.random() * 8)) * r.scale);
+      const burstTheme = Math.random();
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+        const speed = (1.3 + Math.random() * 2.4) * r.scale;
+        const alt = colors[Math.floor(Math.random() * colors.length)];
+        const usePrimary = Math.random() < 0.6;
+        const c = usePrimary ? r.color : alt.main;
+        const g = usePrimary ? r.glowColor : alt.glow;
+
+        let kind: ShapeKind = "spark";
+        if (i % 2 === 0) {
+          if (burstTheme < 0.44) {
+            kind = Math.random() < 0.55 ? "eighth" : "beamed";
+          } else if (burstTheme < 0.74) {
+            kind = "pencil";
+          } else {
+            const p = Math.random();
+            kind = p < 0.38 ? "eighth" : p < 0.7 ? "pencil" : "beamed";
+          }
+        }
+
+        particles.push({
+          x: r.x,
+          y: r.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.45,
+          alpha: dark ? 0.92 : 0.72,
+          decay: kind === "spark" ? 0.011 + Math.random() * 0.006 : 0.0065 + Math.random() * 0.004,
+          size: kind === "spark" ? 2.2 + Math.random() * 1.6 : (8.2 + Math.random() * 3.4) * Math.min(1.15, r.scale),
+          rot: (Math.random() - 0.5) * 0.7,
+          vrot: (Math.random() - 0.5) * 0.028,
+          color: c,
+          glowColor: g,
+          kind,
+          gravity: 0.032,
+          drag: 0.982,
+        });
+      }
+
+      // Inner ring of golden fire embers
+      for (let j = 0; j < 10; j++) {
+        const angle = (Math.PI * 2 * j) / 10 + Math.random() * 0.3;
+        const speed = 0.6 + Math.random() * 1.25;
+        particles.push({
+          x: r.x,
+          y: r.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: dark ? 0.95 : 0.76,
+          decay: 0.017 + Math.random() * 0.008,
+          size: 2.0 + Math.random() * 1.4,
+          rot: 0,
+          vrot: 0,
+          color: dark ? "#fff1c2" : "#e38b17",
+          glowColor: "#ffa938",
+          kind: "spark",
+          gravity: 0.04,
+          drag: 0.965,
+        });
+      }
+
+      // Relay cadence: as soon as one explodes, queue the next launch quickly
+      const now = performance.now();
+      if (rockets.length <= 1) {
+        nextLaunchAt = Math.min(nextLaunchAt, now + 360 + Math.random() * 440);
+      }
+    }
+
+    function drawRocketHead(r: Rocket) {
+      const dark = isDark();
+
+      // Glowing tapered comet trail
+      for (let t = 0; t < r.trail.length; t++) {
+        const pt = r.trail[t];
+        const ratio = (t + 1) / r.trail.length;
+        ctx.save();
+        ctx.globalAlpha = ratio * (dark ? 0.65 : 0.48);
+        ctx.fillStyle = ratio > 0.7 ? (dark ? "#ffe8a6" : "#e68a19") : r.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.3 + ratio * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Radiant glowing fire halo around rocket head
+      const halo = ctx.createRadialGradient(r.x, r.y, 0.5, r.x, r.y, 18);
+      halo.addColorStop(0, dark ? "rgba(255, 248, 220, 0.95)" : "rgba(255, 224, 150, 0.9)");
+      halo.addColorStop(0.35, r.glowColor);
+      halo.addColorStop(1, "rgba(255, 165, 50, 0)");
+
+      ctx.save();
+      ctx.globalAlpha = dark ? 0.95 : 0.85;
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp incandescent core dot
+      ctx.fillStyle = dark ? "#ffffff" : "#fff7dc";
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawEighthNote(p: Particle, isMini = false) {
+      const s = p.size * (isMini ? 0.68 : 0.76);
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
+      ctx.shadowColor = p.glowColor;
+      ctx.shadowBlur = isDark() ? 10 : 6;
       ctx.fillStyle = p.color;
       ctx.strokeStyle = p.color;
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = isMini ? 1.2 : 1.45;
       ctx.lineCap = "round";
 
-      // Notehead
       ctx.beginPath();
       ctx.ellipse(0, 0, s * 0.52, s * 0.37, -0.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // Stem + graceful flag
       ctx.beginPath();
       ctx.moveTo(s * 0.44, 0);
       ctx.lineTo(s * 0.44, -s * 1.85);
@@ -162,22 +356,22 @@
     }
 
     function drawBeamedNotes(p: Particle) {
-      const s = p.size * 0.64;
+      const s = p.size * 0.66;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot * 0.6);
+      ctx.shadowColor = p.glowColor;
+      ctx.shadowBlur = isDark() ? 10 : 6;
       ctx.fillStyle = p.color;
       ctx.strokeStyle = p.color;
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.lineCap = "round";
 
-      // Two noteheads
       ctx.beginPath();
       ctx.ellipse(-s * 0.75, s * 0.15, s * 0.46, s * 0.33, -0.35, 0, Math.PI * 2);
       ctx.ellipse(s * 0.75, -s * 0.15, s * 0.46, s * 0.33, -0.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // Stems + connecting beam
       ctx.beginPath();
       ctx.moveTo(-s * 0.35, s * 0.1);
       ctx.lineTo(-s * 0.35, -s * 1.55);
@@ -188,23 +382,23 @@
     }
 
     function drawPencil(p: Particle) {
-      const s = p.size * 0.85;
+      const s = p.size * 0.86;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot - Math.PI / 4);
+      ctx.shadowColor = p.glowColor;
+      ctx.shadowBlur = isDark() ? 9 : 5;
       ctx.strokeStyle = p.color;
       ctx.fillStyle = p.color;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.35;
       ctx.lineJoin = "round";
 
-      // Slender pencil barrel
       const halfLen = s * 0.85;
-      const halfW = s * 0.2;
+      const halfW = s * 0.21;
       ctx.beginPath();
       ctx.rect(-halfLen * 0.65, -halfW, halfLen * 1.3, halfW * 2);
       ctx.stroke();
 
-      // Sharpened tip
       ctx.beginPath();
       ctx.moveTo(halfLen * 0.65, -halfW);
       ctx.lineTo(halfLen * 1.15, 0);
@@ -212,7 +406,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Eraser ferrule band
       ctx.beginPath();
       ctx.moveTo(-halfLen * 0.38, -halfW);
       ctx.lineTo(-halfLen * 0.38, halfW);
@@ -224,63 +417,89 @@
       if (!running) return;
       ctx.clearRect(0, 0, w, h);
 
-      if (now >= nextLaunchAt && rockets.length < 2 && particles.length < 75) {
+      // Continuous relay cadence after the opening salvo
+      if (now >= nextLaunchAt && rockets.length < 2 && particles.length < 180) {
         launchRocket();
-        nextLaunchAt = now + 2600 + Math.random() * 2200;
+        nextLaunchAt = now + 1150 + Math.random() * 900;
       }
 
-      // Update & draw rising rockets
+      // Draw soft detonation bloom flashes
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i];
+        f.radius += (f.maxRadius - f.radius) * 0.16;
+        f.alpha *= 0.88;
+        if (f.alpha <= 0.015) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
+        grad.addColorStop(0, f.color);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.save();
+        ctx.globalAlpha = f.alpha;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Update & draw rising rockets with glowing fire heads
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.trail.push({ x: r.x, y: r.y });
-        if (r.trail.length > 9) r.trail.shift();
+        if (r.trail.length > 13) r.trail.shift();
 
         r.x += r.vx;
         r.y += r.vy;
-        r.vy *= 0.988;
+        r.vy *= 0.989;
+        r.shedTick += 1;
 
-        for (let t = 0; t < r.trail.length; t++) {
-          const pt = r.trail[t];
-          ctx.globalAlpha = ((t + 1) / r.trail.length) * (isDark() ? 0.36 : 0.24);
-          ctx.fillStyle = r.color;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 1.4, 0, Math.PI * 2);
-          ctx.fill();
+        if (r.shedTick % 2 === 0 && particles.length < 220) {
+          shedAscentEmbers(r);
         }
 
-        if (r.y <= r.targetY || r.vy > -1.2) {
-          burst(r.x, r.y, r.color);
+        drawRocketHead(r);
+
+        if (r.y <= r.targetY || r.vy > -1.35) {
+          burst(r);
           rockets.splice(i, 1);
         }
       }
 
-      // Update & draw bursting musical notes, pencils, and sparks
+      // Update & draw bursting & falling particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.vx *= 0.985;
-        p.vy = p.vy * 0.985 + 0.026; // gentle floating gravity
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
         p.rot += p.vrot;
         p.alpha -= p.decay;
 
-        if (p.alpha <= 0.01) {
+        if (p.alpha <= 0.012) {
           particles.splice(i, 1);
           continue;
         }
 
         ctx.globalAlpha = Math.max(0, p.alpha);
         if (p.kind === "eighth") {
-          drawEighthNote(p);
+          drawEighthNote(p, false);
+        } else if (p.kind === "mini-note") {
+          drawEighthNote(p, true);
         } else if (p.kind === "beamed") {
           drawBeamedNotes(p);
         } else if (p.kind === "pencil") {
           drawPencil(p);
         } else {
+          ctx.save();
+          ctx.shadowColor = p.glowColor;
+          ctx.shadowBlur = isDark() ? 8 : 5;
           ctx.fillStyle = p.color;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
       }
 
@@ -288,21 +507,28 @@
       rafId = window.requestAnimationFrame(frame);
     }
 
-    function start() {
+    function start(withSalvo = false) {
       if (reducedMotion.matches) return;
       running = true;
-      nextLaunchAt = performance.now() + 700;
+      if (withSalvo) {
+        launchGrandOpening();
+      } else {
+        nextLaunchAt = performance.now() + 250;
+      }
       if (!rafId) rafId = window.requestAnimationFrame(frame);
     }
 
     function stop() {
       running = false;
+      salvoTimers.forEach((id) => window.clearTimeout(id));
+      salvoTimers = [];
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
       rockets = [];
       particles = [];
+      flashes = [];
       ctx.clearRect(0, 0, w, h);
     }
 
@@ -316,27 +542,24 @@
           rafId = 0;
         }
       } else if (running && !rafId) {
-        nextLaunchAt = performance.now() + 800;
+        nextLaunchAt = performance.now() + 450;
         rafId = window.requestAnimationFrame(frame);
       }
     });
 
     reducedMotion.addEventListener("change", (e) => {
       if (e.matches) stop();
-      else start();
+      else start(false);
     });
 
-    // Expose quiet toggle hook for footer/dock control
     window.addEventListener("portfolio:toggle-fireworks", () => {
       if (running) stop();
-      else start();
+      else start(true);
       window.dispatchEvent(new CustomEvent("portfolio:fireworks-state", { detail: running }));
     });
 
     if (running) {
-      // Launch one soft initial burst soon after load so the sky feels alive right away
-      nextLaunchAt = performance.now() + 550;
-      rafId = window.requestAnimationFrame(frame);
+      start(true);
     }
   })();
 </script>

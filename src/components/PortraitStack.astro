@@ -49,22 +49,16 @@ const photos = profile.galleryPhotos.map((p) => ({
     }
   </button>
 
-  <div class="gallery-meta">
-    <span class="gallery-caption">
-      <Icon name="map-pin" tone="green" />
-      <span id="galleryCaptionText">{photos[0]?.caption ?? profile.location}</span>
-    </span>
-    <span class="gallery-counter" id="galleryCounter" aria-live="polite">
-      1 / {photos.length}
-    </span>
-  </div>
+  <p class="gallery-caption" aria-live="polite">
+    <Icon name="map-pin" tone="green" />
+    <span id="galleryCaptionText">{photos[0]?.caption ?? profile.location}</span>
+  </p>
 </div>
 
 <script>
   const btn = document.getElementById("portraitStackBtn");
   const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-stack-card]"));
   const captionEl = document.getElementById("galleryCaptionText");
-  const counterEl = document.getElementById("galleryCounter");
 
   if (btn && cards.length > 1) {
     let frontIdx = 0;
@@ -80,9 +74,6 @@ const photos = profile.galleryPhotos.map((p) => ({
       const current = cards[frontIdx];
       if (captionEl && current?.dataset.caption) {
         captionEl.textContent = current.dataset.caption;
-      }
-      if (counterEl) {
-        counterEl.textContent = `${frontIdx + 1} / ${total}`;
       }
     }
 
@@ -120,7 +111,7 @@ const photos = profile.galleryPhotos.map((p) => ({
     flex-direction: column;
     align-items: center;
     gap: 14px;
-    width: 214px;
+    width: 204px;
     flex-shrink: 0;
   }
 
@@ -130,7 +121,7 @@ const photos = profile.galleryPhotos.map((p) => ({
     background: transparent;
     padding: 0;
     position: relative;
-    width: 196px;
+    width: 188px;
     aspect-ratio: 4 / 5;
     cursor: pointer;
     display: block;
@@ -156,28 +147,24 @@ const photos = profile.galleryPhotos.map((p) => ({
     will-change: transform;
   }
 
-  /* Front card */
   .stack-card[data-pos="0"] {
     z-index: 3;
     transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
     opacity: 1;
   }
 
-  /* Second card peeking cleanly behind right */
   .stack-card[data-pos="1"] {
     z-index: 2;
     transform: translate3d(10px, 5px, 0) rotate(4.2deg) scale(0.96);
     opacity: 0.92;
   }
 
-  /* Third card peeking softly behind left */
   .stack-card[data-pos="2"] {
     z-index: 1;
     transform: translate3d(-9px, 8px, 0) rotate(-3.8deg) scale(0.92);
     opacity: 0.82;
   }
 
-  /* Outgoing card glide on click before tucking to the back */
   .stack-card.shuffling-out {
     z-index: 4;
     transform: translate3d(42px, -8px, 0) rotate(9deg) scale(0.95) !important;
@@ -197,7 +184,6 @@ const photos = profile.galleryPhotos.map((p) => ({
     pointer-events: none;
   }
 
-  /* Clean, understated archival blank frame for upcoming photos */
   .blank-frame {
     width: 100%;
     height: 100%;
@@ -233,37 +219,14 @@ const photos = profile.galleryPhotos.map((p) => ({
     color: var(--ink-faint);
   }
 
-  .gallery-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-    padding: 0 4px;
-    font-size: 0.78rem;
-    color: var(--ink-faint);
-  }
-
   .gallery-caption {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .gallery-counter {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--ink-muted);
-    background: var(--bg-subtle);
-    border: 1px solid var(--rule);
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
+    justify-content: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    text-align: center;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -288,11 +251,11 @@ const photos = profile.galleryPhotos.map((p) => ({
 
   @media (max-width: 720px) {
     .portrait-gallery {
-      width: 206px;
+      width: auto;
     }
 
     .stack-stage {
-      width: 164px;
+      width: 170px;
     }
   }
 </style>
