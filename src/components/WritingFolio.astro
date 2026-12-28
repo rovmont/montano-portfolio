@@ -5,13 +5,21 @@ import {
   creativePosts,
   formatCreativeDate,
   formatCreativeYear,
+  type CreativePost,
 } from "../data/creative";
 import { withBase } from "../utils/paths";
 
 // Newest first for the homepage repertoire index
 const posts = creativePosts.slice().reverse();
-const first = posts[0];
 const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+
+function getOpeningExcerpt(post: CreativePost): string {
+  const raw = post.body ?? post.entries?.[0]?.body ?? "";
+  const firstPara = raw.split(/\n\n+/).find(Boolean)?.trim() ?? "";
+  if (firstPara.length <= 190) return firstPara;
+  const cut = firstPara.slice(0, 190).replace(/\s+\S*$/, "");
+  return `${cut}…`;
+}
 ---
 
 <section class="movement spine" id="creative">
@@ -24,7 +32,7 @@ const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
       <span class="rehearsal-mark" aria-hidden="true">C</span>
       <div>
         <h2>Writing &amp; Singing</h2>
-        <p class="movement-sub">Essays, proses, and vocal covers. Hover to preview; click to read in full.</p>
+        <p class="movement-sub">Essays, proses, and vocal covers. Select a piece to preview it inline.</p>
       </div>
     </div>
 
@@ -55,85 +63,82 @@ const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
     </a>
   </div>
 
-  <div class="writing-split">
-    <div class="writing-list" id="writingList">
-      {
-        posts.map((post, idx) => (
-          <a
-            href={withBase(`/creative/${post.slug}`)}
-            class:list={["writing-row", { selected: idx === 0 }]}
-            data-folio-index={idx}
-            data-title={post.title}
-            data-kind={kindLabel(post.kind)}
-            data-date={formatCreativeDate(post.date)}
-            data-quote={post.description}
-            data-href={withBase(`/creative/${post.slug}`)}
-          >
-            <span class="writing-row-title">{post.title}</span>
-            <span class="writing-row-meta">
-              {kindLabel(post.kind)} · {formatCreativeYear(post.date)}
-            </span>
-          </a>
-        ))
-      }
-    </div>
+  <!-- Inline-expanding editorial repertoire: works identically on touch, mouse, and keyboard -->
+  <div class="folio-accordion" id="writingAccordion">
+    {
+      posts.map((post, idx) => {
+        const isEssay = post.kind === "essay";
+        const isOpen = idx === 0;
+        const excerpt = getOpeningExcerpt(post);
+        return (
+          <div class:list={["folio-item", { open: isOpen }]} data-folio-item>
+            <button
+              class="folio-trigger"
+              type="button"
+              aria-expanded={isOpen ? "true" : "false"}
+            >
+              <span class="folio-trigger-main">
+                <span class="folio-row-title">{post.title}</span>
+              </span>
+              <span class="folio-trigger-meta">
+                <span class:list={["folio-kind-chip", { essay: isEssay }]}>
+                  {kindLabel(post.kind)}
+                </span>
+                <span class="folio-year">{formatCreativeYear(post.date)}</span>
+                <span class="folio-caret">
+                  <Icon name="caret-down" tone={isEssay ? "blue" : "green"} />
+                </span>
+              </span>
+            </button>
 
-    <aside class="folio-card" id="folioCard" aria-live="polite">
-      <div class="folio-header">
-        <span class="folio-kind">
-          <Icon name="book-open-text" tone="green" />
-          <span id="folioKindText">{kindLabel(first.kind)}</span>
-        </span>
-        <span class="folio-date" id="folioDate">{formatCreativeDate(first.date)}</span>
-      </div>
+            <div class="folio-panel">
+              <div class="folio-panel-inner">
+                <div class="folio-preview-card">
+                  <div class="folio-preview-meta">
+                    <span class:list={["folio-kind-pill", { essay: isEssay }]}>
+                      <Icon
+                        name={isEssay ? "book-open-text" : "feather"}
+                        tone={isEssay ? "blue" : "green"}
+                      />
+                      <span>{kindLabel(post.kind)}</span>
+                    </span>
+                    <time datetime={post.date}>{formatCreativeDate(post.date)}</time>
+                  </div>
 
-      <h3 class="folio-title" id="folioTitle">{first.title}</h3>
-      <p class="folio-quote" id="folioQuote">{first.description}</p>
+                  <p class="folio-quote">{post.description}</p>
+                  {excerpt && <p class="folio-excerpt">{excerpt}</p>}
 
-      <a
-        class="folio-read-link"
-        id="folioReadLink"
-        href={withBase(`/creative/${first.slug}`)}
-      >
-        <Icon name="feather" tone="blue" />
-        <span>Read full piece</span>
-        <Icon name="arrow-right" tone="blue" />
-      </a>
-    </aside>
+                  <div class="folio-actions">
+                    <a class="folio-read-link" href={withBase(`/creative/${post.slug}`)}>
+                      <Icon name="feather" tone="blue" />
+                      <span>Read full piece</span>
+                      <Icon name="arrow-right" tone="blue" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })
+    }
   </div>
 </section>
 
 <script>
-  const rows = Array.from(document.querySelectorAll<HTMLAnchorElement>(".writing-row"));
-  const card = document.getElementById("folioCard");
-  const kindEl = document.getElementById("folioKindText");
-  const dateEl = document.getElementById("folioDate");
-  const titleEl = document.getElementById("folioTitle");
-  const quoteEl = document.getElementById("folioQuote");
-  const readLink = document.getElementById("folioReadLink") as HTMLAnchorElement | null;
+  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-folio-item]"));
 
-  let activeIdx = 0;
-
-  function previewRow(row: HTMLAnchorElement) {
-    const idx = Number(row.dataset.folioIndex ?? 0);
-    if (idx === activeIdx) return;
-    activeIdx = idx;
-
-    rows.forEach((r, i) => r.classList.toggle("selected", i === idx));
-    card?.classList.add("swapping");
-    window.setTimeout(() => {
-      if (kindEl) kindEl.textContent = row.dataset.kind ?? "";
-      if (dateEl) dateEl.textContent = row.dataset.date ?? "";
-      if (titleEl) titleEl.textContent = row.dataset.title ?? "";
-      if (quoteEl) quoteEl.textContent = row.dataset.quote ?? "";
-      if (readLink && row.dataset.href) readLink.href = row.dataset.href;
-      card?.classList.remove("swapping");
-    }, 90);
-  }
-
-  rows.forEach((row) => {
-    row.addEventListener("mouseenter", () => previewRow(row));
-    row.addEventListener("focus", () => previewRow(row));
+  items.forEach((item) => {
+    const trigger = item.querySelector<HTMLButtonElement>(".folio-trigger");
+    trigger?.addEventListener("click", () => {
+      const willOpen = !item.classList.contains("open");
+      // Keep the repertoire tidy: expand clicked piece inline and close others
+      items.forEach((other) => {
+        const open = other === item && willOpen;
+        other.classList.toggle("open", open);
+        other.querySelector(".folio-trigger")?.setAttribute("aria-expanded", String(open));
+      });
+    });
   });
 </script>
 
@@ -211,123 +216,182 @@ const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
     color: var(--ink-muted);
   }
 
-  .writing-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-    gap: 24px;
-    align-items: start;
-  }
-
-  .writing-list {
-    display: flex;
-    flex-direction: column;
+  .folio-accordion {
     border-top: 1px solid var(--rule);
   }
 
-  .writing-row {
+  .folio-item {
     border-bottom: 1px solid var(--rule);
-    padding: 13px 10px;
+  }
+
+  .folio-trigger {
+    width: 100%;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 15px 6px;
+    min-height: 52px;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
-  }
-
-  .writing-row.selected {
-    background: var(--green-soft);
-  }
-
-  .writing-row-title {
-    font-family: var(--font-display);
-    font-size: 1.04rem;
-    font-weight: 500;
+    gap: 14px;
+    text-align: left;
+    cursor: pointer;
     color: var(--ink);
-    line-height: 1.3;
+    font-family: var(--font-body);
+    transition: background-color 150ms var(--ease-out);
   }
 
-  .writing-row.selected .writing-row-title {
+  .folio-trigger-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .folio-row-title {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 500;
+    line-height: 1.28;
+    color: var(--ink);
+    transition: color 160ms var(--ease-out);
+  }
+
+  .folio-item.open .folio-row-title {
     color: var(--green-strong);
   }
 
-  .writing-row-meta {
-    font-size: 0.78rem;
-    color: var(--ink-faint);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .folio-trigger-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
     flex-shrink: 0;
   }
 
-  .folio-card {
-    background: var(--surface);
-    border: 1px solid var(--rule-strong);
-    border-radius: 16px;
-    padding: 20px 20px 18px;
-    box-shadow: var(--card-shadow);
-    position: sticky;
-    top: 90px;
-    transition: opacity 160ms var(--ease-out), transform 180ms var(--ease-out);
-  }
-
-  .folio-card.swapping {
-    opacity: 0.55;
-    transform: translateY(3px);
-  }
-
-  .folio-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 0.78rem;
-  }
-
-  .folio-kind {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--green-strong);
-    background: var(--green-soft);
-    padding: 3px 9px;
-    border-radius: 999px;
+  .folio-kind-chip {
+    font-size: 0.74rem;
     font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green-strong);
   }
 
-  .folio-date {
+  .folio-kind-chip.essay {
+    background: var(--blue-soft);
+    color: var(--blue-strong);
+  }
+
+  .folio-year {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
     color: var(--ink-faint);
     font-variant-numeric: tabular-nums;
   }
 
-  .folio-title {
-    font-size: 1.32rem;
-    line-height: 1.22;
-    margin-bottom: 10px;
+  .folio-caret {
+    display: inline-flex;
+    font-size: 1.02rem;
+    color: var(--ink-muted);
+    transition: transform 220ms var(--ease-out), color 160ms var(--ease-out);
+  }
+
+  .folio-item.open .folio-caret {
+    transform: rotate(180deg);
+    color: var(--green);
+  }
+
+  .folio-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 240ms var(--ease-out);
+  }
+
+  .folio-item.open .folio-panel {
+    grid-template-rows: 1fr;
+  }
+
+  .folio-panel-inner {
+    overflow: hidden;
+  }
+
+  .folio-preview-card {
+    margin: 2px 0 18px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--rule-strong);
+    box-shadow: var(--card-shadow);
+  }
+
+  .folio-preview-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 11px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.78rem;
+  }
+
+  .folio-kind-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 500;
+    background: var(--green-soft);
+    color: var(--green-strong);
+  }
+
+  .folio-kind-pill.essay {
+    background: var(--blue-soft);
+    color: var(--blue-strong);
+  }
+
+  .folio-preview-meta time {
+    color: var(--ink-faint);
+    font-variant-numeric: tabular-nums;
   }
 
   .folio-quote {
     font-family: var(--font-display);
     font-style: italic;
-    font-size: 0.98rem;
-    line-height: 1.6;
-    color: var(--ink-secondary);
-    margin-bottom: 16px;
+    font-size: 1.02rem;
+    line-height: 1.56;
+    color: var(--ink);
+    margin-bottom: 10px;
+  }
+
+  .folio-excerpt {
+    font-size: 0.9rem;
+    line-height: 1.62;
+    color: var(--ink-muted);
+    margin-bottom: 15px;
+  }
+
+  .folio-actions {
+    display: flex;
+    align-items: center;
   }
 
   .folio-read-link {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 13px;
+    padding: 8px 14px;
+    min-height: 38px;
     border-radius: 999px;
     border: 1px solid var(--blue-border);
     background: var(--blue-soft);
     color: var(--blue-strong);
-    font-size: 0.83rem;
+    font-size: 0.84rem;
     font-weight: 500;
-    transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+    transition:
+      background-color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      transform 140ms var(--ease-out);
   }
 
   .folio-read-link:active {
@@ -335,12 +399,12 @@ const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .writing-row:hover {
+    .folio-trigger:hover {
       background: var(--bg-subtle);
     }
 
-    .writing-row.selected:hover {
-      background: var(--green-soft);
+    .folio-trigger:hover .folio-row-title {
+      color: var(--green-strong);
     }
 
     .folio-read-link:hover {
@@ -348,13 +412,13 @@ const kindLabel = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
     }
   }
 
-  @media (max-width: 680px) {
-    .writing-split {
-      grid-template-columns: 1fr;
+  @media (max-width: 520px) {
+    .folio-kind-chip {
+      display: none;
     }
 
-    .folio-card {
-      position: static;
+    .folio-preview-card {
+      padding: 15px 16px;
     }
   }
 </style>

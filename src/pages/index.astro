@@ -82,13 +82,14 @@ const featuredWork = featuredIds
       <div class="work-strip" id="workStrip">
         {featuredWork.map((sample) => <WorkCard sample={sample} compact />)}
       </div>
+      <div class="carousel-dots" id="workDots" role="tablist" aria-label="Selected work slides"></div>
     </div>
   </section>
 
   <!-- Movement [B] — Experience & Education -->
   <ExperienceAccordion />
 
-  <!-- Movement [C] — Writing & Singing (links straight into full /creative/[slug] posts) -->
+  <!-- Movement [C] — Writing & Singing (inline preview + links straight into full /creative/[slug] posts) -->
   <WritingFolio />
 
   <WorkModal />
@@ -96,16 +97,64 @@ const featuredWork = featuredIds
 
 <script>
   const strip = document.getElementById("workStrip");
+  const dotsWrap = document.getElementById("workDots");
   const prevBtn = document.getElementById("workPrevBtn") as HTMLButtonElement | null;
   const nextBtn = document.getElementById("workNextBtn") as HTMLButtonElement | null;
   const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-work-filter]"));
   const cards = Array.from(document.querySelectorAll<HTMLElement>("#workStrip .work-card"));
+
+  function visibleCards(): HTMLElement[] {
+    return cards.filter((c) => c.style.display !== "none");
+  }
+
+  function rebuildDots() {
+    if (!dotsWrap || !strip) return;
+    const vis = visibleCards();
+    dotsWrap.innerHTML = "";
+    dotsWrap.hidden = vis.length <= 1;
+    vis.forEach((card, idx) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "carousel-dot" + (idx === 0 ? " active" : "");
+      dot.setAttribute("role", "tab");
+      dot.setAttribute("aria-label", `Show ${card.dataset.title ?? `project ${idx + 1}`}`);
+      dot.setAttribute("aria-selected", String(idx === 0));
+      dot.addEventListener("click", () => {
+        const left = card.offsetLeft - 20;
+        strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+      });
+      dotsWrap.appendChild(dot);
+    });
+  }
+
+  function syncActiveDot() {
+    if (!dotsWrap || !strip) return;
+    const vis = visibleCards();
+    const dots = Array.from(dotsWrap.querySelectorAll<HTMLButtonElement>(".carousel-dot"));
+    if (!vis.length || !dots.length) return;
+    const scrollCenter = strip.scrollLeft + strip.clientWidth * 0.35;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    vis.forEach((card, idx) => {
+      const dist = Math.abs(card.offsetLeft - scrollCenter);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = idx;
+      }
+    });
+    dots.forEach((d, idx) => {
+      const active = idx === bestIdx;
+      d.classList.toggle("active", active);
+      d.setAttribute("aria-selected", String(active));
+    });
+  }
 
   function syncArrows() {
     if (!strip || !prevBtn || !nextBtn) return;
     const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
     prevBtn.disabled = strip.scrollLeft <= 4;
     nextBtn.disabled = strip.scrollLeft >= maxScroll - 4;
+    syncActiveDot();
   }
 
   function applyWorkFilter(group: string) {
@@ -119,6 +168,7 @@ const featuredWork = featuredIds
       if (show) visibleCount += 1;
     });
     strip?.classList.toggle("is-centered", visibleCount <= 2);
+    rebuildDots();
     if (strip) strip.scrollTo({ left: 0, behavior: "smooth" });
     window.requestAnimationFrame(syncArrows);
   }
@@ -139,6 +189,7 @@ const featuredWork = featuredIds
 
   strip?.addEventListener("scroll", syncArrows, { passive: true });
   window.addEventListener("resize", syncArrows, { passive: true });
+  rebuildDots();
   syncArrows();
 
   window.addEventListener("portfolio:filter-work", (e) => {
@@ -250,10 +301,45 @@ const featuredWork = featuredIds
     justify-content: center;
   }
 
+  .carousel-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .carousel-dots[hidden] {
+    display: none;
+  }
+
+  :global(.carousel-dot) {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--rule-strong);
+    cursor: pointer;
+    transition:
+      width 200ms var(--ease-out),
+      background-color 180ms var(--ease-out);
+  }
+
+  :global(.carousel-dot.active) {
+    width: 22px;
+    background: var(--blue);
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .arrow-btn:hover:not(:disabled) {
       border-color: var(--blue-border);
       background: var(--blue-soft);
+    }
+
+    :global(.carousel-dot:hover) {
+      background: var(--blue);
     }
   }
 

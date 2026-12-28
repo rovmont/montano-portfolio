@@ -1,19 +1,16 @@
 ---
 /**
- * Celebratory New Year's fireworks canvas.
- * - Initial load: 4 sequential paired launches (simultaneous left + right):
- *     Beat 1: H (left)  &  2 (right)
- *     Beat 2: N (left)  &  0 (right)
- *     Beat 3: Y (left)  &  2 (right)
- *     Beat 4: ! (left)  &  7 (right)
- *   Arranged vertically in a zigzag with slight height overlap, each firework in
- *   its own single cohesive color (champagne / blue / green), holding bright until
- *   the entire "HNY!" and "2027" formation is clearly visible together before fading.
- * - Ongoing ambient fireworks:
- *   - Calm cadence (~2.9–4.6s between launches).
- *   - Strictly monochrome per firework (trigger, trail, sparks, notes & pencils).
- *   - Confined to outer margin corridors outside the 680px readable text spine.
- *   - Never launches on the same side more than twice in a row.
+ * Theme-aware ambient background canvas:
+ * - Desktop (viewport >= 960px, where wide outer margins exist outside the 680px spine):
+ *   - Opens with 4 sequential paired fireworks (simultaneous left + right):
+ *       Left (vertical zigzag, L->R):  H (L), N (R), Y (L), ! (R)
+ *       Right (vertical zigzag, L->R): 2 (L), 0 (R), 2 (L), 7 (R)
+ *     holding clearly together before drifting away.
+ *   - Follows with calm, strictly single-color outer-margin fireworks
+ *     (never more than 2 consecutive launches on the same side).
+ * - Mobile / Tablet (viewport < 960px):
+ *   - Replaces fireworks completely with subtle, slow-falling musical notes
+ *     (like gentle snowflakes) at low opacity so they never distract from text.
  * - Adapts to Light & Dark modes and pauses under prefers-reduced-motion.
  */
 ---
@@ -28,10 +25,12 @@
     if (!ctx) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const DESKTOP_BREAKPOINT = 960;
 
     type ShapeKind = "eighth" | "beamed" | "pencil" | "spark" | "mini-note";
     type FireworkTone = "champagne" | "blue" | "green";
     type Side = "left" | "right";
+    type Mode = "desktop-fireworks" | "mobile-notes";
 
     interface ColorTheme {
       tone: FireworkTone;
@@ -84,7 +83,21 @@
       color: string;
     }
 
-    // Crisp 5x5 dot-matrix glyphs for H, N, Y, !, 2, 0, 7
+    interface FallingNote {
+      x: number;
+      y: number;
+      vy: number;
+      swayAmp: number;
+      swayFreq: number;
+      phase: number;
+      size: number;
+      rot: number;
+      vrot: number;
+      alphaScale: number;
+      tone: FireworkTone;
+      kind: "eighth" | "beamed";
+    }
+
     const GLYPHS: Record<string, string[]> = {
       H: ["#...#", "#...#", "#####", "#...#", "#...#"],
       N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
@@ -98,9 +111,11 @@
     let w = 0;
     let h = 0;
     let dpr = 1;
+    let mode: Mode = "desktop-fireworks";
     let rockets: Rocket[] = [];
     let particles: Particle[] = [];
     let flashes: Flash[] = [];
+    let fallingNotes: FallingNote[] = [];
     let rafId = 0;
     let nextLaunchAt = 0;
     let running = !reducedMotion.matches;
@@ -139,7 +154,6 @@
       return getTheme(chosen);
     }
 
-    /** Guarantee no more than 2 fireworks in a row on the same side. */
     function pickNextSide(): Side {
       let side: Side;
       if (lastSide && sameSideStreak >= 2) {
@@ -156,6 +170,37 @@
       return side;
     }
 
+    function clearOpeningTimers() {
+      openingTimers.forEach((id) => window.clearTimeout(id));
+      openingTimers = [];
+    }
+
+    function spawnFallingNote(randomY = false): FallingNote {
+      const tones: FireworkTone[] = ["blue", "green", "blue", "green", "champagne"];
+      return {
+        x: Math.random() * Math.max(100, w),
+        y: randomY ? Math.random() * h : -20 - Math.random() * 60,
+        vy: 0.28 + Math.random() * 0.34,
+        swayAmp: 0.18 + Math.random() * 0.28,
+        swayFreq: 0.00055 + Math.random() * 0.00045,
+        phase: Math.random() * Math.PI * 2,
+        size: 6.2 + Math.random() * 3.2,
+        rot: (Math.random() - 0.5) * 0.35,
+        vrot: (Math.random() - 0.5) * 0.0035,
+        alphaScale: 0.65 + Math.random() * 0.35,
+        tone: tones[Math.floor(Math.random() * tones.length)],
+        kind: Math.random() < 0.64 ? "eighth" : "beamed",
+      };
+    }
+
+    function initMobileNotes() {
+      fallingNotes = [];
+      const count = Math.max(12, Math.min(18, Math.floor(w / 32)));
+      for (let i = 0; i < count; i++) {
+        fallingNotes.push(spawnFallingNote(true));
+      }
+    }
+
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
@@ -163,62 +208,51 @@
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const nextMode: Mode = w >= DESKTOP_BREAKPOINT ? "desktop-fireworks" : "mobile-notes";
+      if (nextMode !== mode) {
+        mode = nextMode;
+        clearOpeningTimers();
+        rockets = [];
+        particles = [];
+        flashes = [];
+        if (mode === "mobile-notes") {
+          initMobileNotes();
+        } else {
+          fallingNotes = [];
+          nextLaunchAt = performance.now() + 1200;
+        }
+      } else if (mode === "mobile-notes" && fallingNotes.length === 0) {
+        initMobileNotes();
+      }
     }
 
     function computeSafeZone(side: Side): { x: number; targetY: number; maxRadius: number } {
       const spineHalf = 340;
       const marginW = (w - spineHalf * 2) / 2;
-
-      if (marginW >= 115) {
-        const safePad = 30;
-        const maxRadius = Math.min(110, Math.max(54, (marginW - safePad * 1.2) * 0.54));
-        const minSpan = safePad + maxRadius * 0.52;
-        const maxSpan = marginW - maxRadius * 0.68;
-        const offset =
-          maxSpan > minSpan ? minSpan + Math.random() * (maxSpan - minSpan) : marginW * 0.5;
-        const x = side === "left" ? offset : w - offset;
-        const targetY = h * (0.16 + Math.random() * 0.36);
-        return { x, targetY, maxRadius };
-      }
-
-      const edgeOffset = Math.max(40, w * 0.15);
-      const x = side === "left" ? edgeOffset : w - edgeOffset;
-      const targetY = Math.min(136, h * 0.16) + Math.random() * 32;
-      return { x, targetY, maxRadius: 52 };
+      const safePad = 30;
+      const maxRadius = Math.min(110, Math.max(54, (marginW - safePad * 1.2) * 0.54));
+      const minSpan = safePad + maxRadius * 0.52;
+      const maxSpan = marginW - maxRadius * 0.68;
+      const offset =
+        maxSpan > minSpan ? minSpan + Math.random() * (maxSpan - minSpan) : marginW * 0.5;
+      const x = side === "left" ? offset : w - offset;
+      const targetY = h * (0.16 + Math.random() * 0.36);
+      return { x, targetY, maxRadius };
     }
 
-    function clearOpeningTimers() {
-      openingTimers.forEach((id) => window.clearTimeout(id));
-      openingTimers = [];
-    }
-
-    /**
-     * Launch 4 sequential paired fireworks (simultaneous Left & Right):
-     *   Left (vertical zigzag, left-to-right):  H (L), N (R), Y (L), ! (R)
-     *   Right (vertical zigzag, left-to-right): 2 (L), 0 (R), 2 (L), 7 (R)
-     * All 8 letters share a synchronized holdUntil timestamp so the entire
-     * "HNY!" and "2027" display stays clearly visible together before drifting away.
-     */
     function launchHnyOpening() {
       clearOpeningTimers();
 
       const spineHalf = 340;
       const marginW = (w - spineHalf * 2) / 2;
-      const hasWideMargins = marginW >= 145;
-
-      // Larger, bolder glyph scale with intentional slight vertical overlap
-      const cell = hasWideMargins
-        ? Math.min(18.5, Math.max(11.5, marginW * 0.054))
-        : Math.min(10.5, Math.max(7.2, w * 0.022));
-
+      const cell = Math.min(18.5, Math.max(11.5, marginW * 0.054));
       const stepY = cell * 4.45;
-      const topY = hasWideMargins
-        ? Math.max(132, Math.min(190, h * 0.19))
-        : Math.max(110, Math.min(144, h * 0.15));
+      const topY = Math.max(132, Math.min(190, h * 0.19));
 
-      const leftBaseX = hasWideMargins ? marginW * 0.48 : Math.max(48, w * 0.18);
-      const rightBaseX = hasWideMargins ? w - marginW * 0.48 : Math.min(w - 48, w * 0.82);
-      const zigX = hasWideMargins ? Math.min(64, Math.max(28, marginW * 0.165)) : Math.min(18, w * 0.046);
+      const leftBaseX = marginW * 0.48;
+      const rightBaseX = w - marginW * 0.48;
+      const zigX = Math.min(64, Math.max(28, marginW * 0.165));
 
       const pairs: {
         leftChar: string;
@@ -242,14 +276,11 @@
       pairs.forEach((pair, idx) => {
         const delay = idx * pairIntervalMs;
         const targetY = topY + idx * stepY;
-        // Both sides use +zigSign so both HNY! and 2027 read naturally left -> right:
-        //   H (left) / N (right) / Y (left) / ! (right)
-        //   2 (left) / 0 (right) / 2 (left) / 7 (right)
         const leftX = leftBaseX + pair.zigSign * zigX;
         const rightX = rightBaseX + pair.zigSign * zigX;
 
         const timerId = window.setTimeout(() => {
-          if (!running || document.hidden) return;
+          if (!running || document.hidden || mode !== "desktop-fireworks") return;
           const vy = -((startY - targetY) / climbFrames);
 
           rockets.push(
@@ -289,7 +320,6 @@
         openingTimers.push(timerId);
       });
 
-      // Begin relaxed outer-margin ambient fireworks after HNY! 2027 finishes fading
       nextLaunchAt = startNow + 6800;
     }
 
@@ -392,7 +422,7 @@
             size: Math.min(9.4, Math.max(6.2, cell * 0.58)),
             rot: (Math.random() - 0.5) * 0.24,
             vrot: (Math.random() - 0.5) * 0.012,
-            theme: r.theme, // Single color matching the rocket trigger
+            theme: r.theme,
             kind,
             gravity: 0.022,
             drag: 0.985,
@@ -403,7 +433,6 @@
         }
       }
 
-      // Crisp matching single-color spark ring at detonation
       for (let i = 0; i < 10; i++) {
         const angle = (Math.PI * 2 * i) / 10;
         const speed = 1.4 + Math.random() * 1.1;
@@ -529,16 +558,17 @@
       ctx.restore();
     }
 
-    function drawEighthNote(p: Particle, isMini = false) {
-      const s = p.size * (isMini ? 0.66 : 0.75);
+    function drawEighthShape(x: number, y: number, s: number, rot: number, color: string, glowColor?: string) {
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.shadowColor = p.theme.glow;
-      ctx.shadowBlur = isDark() ? 10 : 6;
-      ctx.fillStyle = p.theme.main;
-      ctx.strokeStyle = p.theme.main;
-      ctx.lineWidth = isMini ? 1.2 : 1.45;
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      if (glowColor) {
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = isDark() ? 10 : 6;
+      }
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.1, s * 0.2);
       ctx.lineCap = "round";
 
       ctx.beginPath();
@@ -553,16 +583,17 @@
       ctx.restore();
     }
 
-    function drawBeamedNotes(p: Particle) {
-      const s = p.size * 0.64;
+    function drawBeamedShape(x: number, y: number, s: number, rot: number, color: string, glowColor?: string) {
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot * 0.6);
-      ctx.shadowColor = p.theme.glow;
-      ctx.shadowBlur = isDark() ? 10 : 6;
-      ctx.fillStyle = p.theme.main;
-      ctx.strokeStyle = p.theme.main;
-      ctx.lineWidth = 1.35;
+      ctx.translate(x, y);
+      ctx.rotate(rot * 0.6);
+      if (glowColor) {
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = isDark() ? 10 : 6;
+      }
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.1, s * 0.21);
       ctx.lineCap = "round";
 
       ctx.beginPath();
@@ -611,9 +642,44 @@
       ctx.restore();
     }
 
+    function renderMobileNotes(now: number) {
+      const baseAlpha = isDark() ? 0.22 : 0.17;
+      for (let i = 0; i < fallingNotes.length; i++) {
+        const n = fallingNotes[i];
+        n.y += n.vy;
+        n.x += Math.sin(now * n.swayFreq + n.phase) * n.swayAmp;
+        n.rot += n.vrot;
+
+        if (n.y > h + 28) {
+          fallingNotes[i] = spawnFallingNote(false);
+          continue;
+        }
+        if (n.x < -24) n.x = w + 20;
+        if (n.x > w + 24) n.x = -20;
+
+        // Softly fade in near top and fade out near bottom
+        const edgeFade = Math.min(1, Math.max(0, n.y / 64), Math.max(0, (h - n.y) / 90));
+        const theme = getTheme(n.tone);
+        ctx.globalAlpha = baseAlpha * n.alphaScale * edgeFade;
+
+        if (n.kind === "eighth") {
+          drawEighthShape(n.x, n.y, n.size * 0.72, n.rot, theme.main);
+        } else {
+          drawBeamedShape(n.x, n.y, n.size * 0.62, n.rot, theme.main);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
     function frame(now: number) {
       if (!running) return;
       ctx.clearRect(0, 0, w, h);
+
+      if (mode === "mobile-notes") {
+        renderMobileNotes(now);
+        rafId = window.requestAnimationFrame(frame);
+        return;
+      }
 
       if (now >= nextLaunchAt && rockets.length < 1 && particles.length < 150) {
         launchAmbientRocket();
@@ -693,11 +759,11 @@
 
         ctx.globalAlpha = Math.max(0, p.alpha);
         if (p.kind === "eighth") {
-          drawEighthNote(p, false);
+          drawEighthShape(p.x, p.y, p.size * 0.75, p.rot, p.theme.main, p.theme.glow);
         } else if (p.kind === "mini-note") {
-          drawEighthNote(p, true);
+          drawEighthShape(p.x, p.y, p.size * 0.66, p.rot, p.theme.main, p.theme.glow);
         } else if (p.kind === "beamed") {
-          drawBeamedNotes(p);
+          drawBeamedShape(p.x, p.y, p.size * 0.64, p.rot, p.theme.main, p.theme.glow);
         } else if (p.kind === "pencil") {
           drawPencil(p);
         } else {
@@ -719,7 +785,9 @@
     function start(withHny = false) {
       if (reducedMotion.matches) return;
       running = true;
-      if (withHny) {
+      if (mode === "mobile-notes") {
+        if (fallingNotes.length === 0) initMobileNotes();
+      } else if (withHny) {
         launchHnyOpening();
       } else {
         nextLaunchAt = performance.now() + 1200;
@@ -762,12 +830,12 @@
 
     window.addEventListener("portfolio:toggle-fireworks", () => {
       if (running) stop();
-      else start(true);
+      else start(mode === "desktop-fireworks");
       window.dispatchEvent(new CustomEvent("portfolio:fireworks-state", { detail: running }));
     });
 
     if (running) {
-      start(true);
+      start(mode === "desktop-fireworks");
     }
   })();
 </script>
