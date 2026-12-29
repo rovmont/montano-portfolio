@@ -56,53 +56,66 @@ const photos = profile.galleryPhotos.map((p) => ({
 </div>
 
 <script>
-  const btn = document.getElementById("portraitStackBtn");
-  const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-stack-card]"));
-  const captionEl = document.getElementById("galleryCaptionText");
+  (() => {
+    const win = window as unknown as { __portraitStackBound?: boolean };
 
-  if (btn && cards.length > 1) {
-    let frontIdx = 0;
-    let animating = false;
+    function initPortraitStack() {
+      const btn = document.getElementById("portraitStackBtn");
+      if (!btn || btn.dataset.bound === "1") return;
+      const cards = Array.from(btn.querySelectorAll<HTMLElement>("[data-stack-card]"));
+      const captionEl = document.getElementById("galleryCaptionText");
+      if (cards.length <= 1) return;
+      btn.dataset.bound = "1";
 
-    function syncPositions() {
-      const total = cards.length;
-      cards.forEach((card, i) => {
-        const pos = (i - frontIdx + total) % total;
-        card.setAttribute("data-pos", String(pos));
-        card.setAttribute("aria-hidden", String(pos !== 0));
-      });
-      const current = cards[frontIdx];
-      if (captionEl && current?.dataset.caption) {
-        captionEl.textContent = current.dataset.caption;
+      let frontIdx = 0;
+      let animating = false;
+
+      function syncPositions() {
+        const total = cards.length;
+        cards.forEach((card, i) => {
+          const pos = (i - frontIdx + total) % total;
+          card.setAttribute("data-pos", String(pos));
+          card.setAttribute("aria-hidden", String(pos !== 0));
+        });
+        const current = cards[frontIdx];
+        if (captionEl && current?.dataset.caption) {
+          captionEl.textContent = current.dataset.caption;
+        }
       }
+
+      btn.addEventListener("click", () => {
+        if (animating) return;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const outgoing = cards[frontIdx];
+
+        if (reduced) {
+          frontIdx = (frontIdx + 1) % cards.length;
+          syncPositions();
+          return;
+        }
+
+        animating = true;
+        outgoing.classList.add("shuffling-out");
+
+        window.setTimeout(() => {
+          frontIdx = (frontIdx + 1) % cards.length;
+          outgoing.classList.remove("shuffling-out");
+          syncPositions();
+          window.setTimeout(() => {
+            animating = false;
+          }, 160);
+        }, 175);
+      });
+
+      syncPositions();
     }
 
-    btn.addEventListener("click", () => {
-      if (animating) return;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const outgoing = cards[frontIdx];
-
-      if (reduced) {
-        frontIdx = (frontIdx + 1) % cards.length;
-        syncPositions();
-        return;
-      }
-
-      animating = true;
-      outgoing.classList.add("shuffling-out");
-
-      window.setTimeout(() => {
-        frontIdx = (frontIdx + 1) % cards.length;
-        outgoing.classList.remove("shuffling-out");
-        syncPositions();
-        window.setTimeout(() => {
-          animating = false;
-        }, 160);
-      }, 175);
-    });
-
-    syncPositions();
-  }
+    if (!win.__portraitStackBound) {
+      win.__portraitStackBound = true;
+      document.addEventListener("astro:page-load", initPortraitStack);
+    }
+    initPortraitStack();
+  })();
 </script>
 
 <style>

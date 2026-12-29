@@ -111,6 +111,36 @@ html[data-theme="dark"] {
 html {
   scroll-behavior: smooth;
   font-size: 16px;
+  scrollbar-gutter: stable;
+}
+
+/* Smooth Astro View Transition choreography */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pageFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(page-content) {
+  animation: pageFadeOut 140ms var(--ease-out) both;
+}
+
+::view-transition-new(page-content) {
+  animation: pageFadeIn 220ms var(--ease-out) both;
 }
 
 body {
@@ -339,6 +369,77 @@ html[data-theme="dark"] .btn-primary {
   background: var(--blue-soft);
   border-color: var(--blue-border);
   color: var(--blue-strong);
+}
+
+/* Segmented sliding filter bar */
+.filter-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--rule);
+}
+
+.filter-track .pill-btn {
+  position: relative;
+  z-index: 1;
+  border-color: transparent;
+  background: transparent;
+  min-height: 32px;
+  padding: 5px 13px;
+}
+
+.filter-track.has-indicator .pill-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--blue-strong);
+}
+
+.filter-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--blue-border);
+  box-shadow: 0 1px 3px rgba(15, 29, 36, 0.08);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform 230ms var(--ease-out),
+    width 230ms var(--ease-out),
+    height 230ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+  will-change: transform, width;
+}
+
+html[data-theme="dark"] .filter-indicator {
+  background: var(--blue-soft);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+.filter-track.has-indicator .filter-indicator {
+  opacity: 1;
+}
+
+@keyframes filterReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.filter-reveal {
+  animation: filterReveal 210ms var(--ease-out) both;
 }
 
 .icon-btn {

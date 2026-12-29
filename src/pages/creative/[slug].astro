@@ -84,17 +84,32 @@ const isEssay = post.kind === "essay";
 </BaseLayout>
 
 <script>
-  const btn = document.getElementById("copyPostLinkBtn");
-  const txt = document.getElementById("copyPostLinkText");
-  btn?.addEventListener("click", () => {
-    navigator.clipboard?.writeText(window.location.href).catch(() => {});
-    if (txt) {
-      txt.textContent = "Copied";
-      window.setTimeout(() => {
-        txt.textContent = "Copy link";
-      }, 1600);
+  (() => {
+    const win = window as unknown as { __postCopyBound?: boolean };
+
+    function initPostCopy() {
+      const btn = document.getElementById("copyPostLinkBtn");
+      const txt = document.getElementById("copyPostLinkText");
+      if (!btn || btn.dataset.bound === "1") return;
+      btn.dataset.bound = "1";
+
+      btn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(window.location.href).catch(() => {});
+        if (txt) {
+          txt.textContent = "Copied";
+          window.setTimeout(() => {
+            txt.textContent = "Copy link";
+          }, 1600);
+        }
+      });
     }
-  });
+
+    if (!win.__postCopyBound) {
+      win.__postCopyBound = true;
+      document.addEventListener("astro:page-load", initPostCopy);
+    }
+    initPostCopy();
+  })();
 </script>
 
 <style>

@@ -165,140 +165,170 @@ const notes = [
 </div>
 
 <script>
-  let audioCtx: AudioContext | null = null;
+  (() => {
+    const win = window as unknown as {
+      __interactiveStaffBound?: boolean;
+      __staffAudioCtx?: AudioContext | null;
+      __staffScrollTimer?: number;
+    };
 
-  function getAudioCtx(): AudioContext | null {
-    if (!audioCtx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-    return audioCtx;
-  }
-
-  /** Warm vocal-inspired harmonic synth tone tuned to the exact staff pitch in Hz. */
-  function playNoteHz(freq: number, duration = 1.65, delay = 0, peakGain = 0.085) {
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-
-    const now = ctx.currentTime + delay;
-    const fundamental = ctx.createOscillator();
-    const harmonic = ctx.createOscillator();
-    const harmonicGain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    const env = ctx.createGain();
-
-    fundamental.type = "sine";
-    fundamental.frequency.setValueAtTime(freq, now);
-
-    harmonic.type = "triangle";
-    harmonic.frequency.setValueAtTime(freq * 2, now);
-    harmonicGain.gain.setValueAtTime(0.11, now);
-
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1450, now);
-
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peakGain, now + 0.075);
-    env.gain.exponentialRampToValueAtTime(peakGain * 0.55, now + duration * 0.45);
-    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    fundamental.connect(filter);
-    harmonic.connect(harmonicGain);
-    harmonicGain.connect(filter);
-    filter.connect(env);
-    env.connect(ctx.destination);
-
-    fundamental.start(now);
-    harmonic.start(now);
-    fundamental.stop(now + duration + 0.05);
-    harmonic.stop(now + duration + 0.05);
-  }
-
-  const canvas = document.getElementById("staffCanvas");
-  const svgNotes = Array.from(document.querySelectorAll<SVGGElement>(".svg-note"));
-  const labelBtns = Array.from(document.querySelectorAll<HTMLButtonElement>(".staff-label-btn"));
-  const arpeggioBtn = document.getElementById("arpeggioBtn");
-
-  function setNoteActive(noteId: string, duration = 900) {
-    svgNotes.forEach((n) => n.classList.toggle("active", n.dataset.noteId === noteId));
-    labelBtns.forEach((b) => b.classList.toggle("active", b.dataset.noteTrigger === noteId));
-    canvas?.classList.add("ringing");
-    window.setTimeout(() => {
-      canvas?.classList.remove("ringing");
-    }, duration);
-  }
-
-  function triggerNote(noteId: string, freq: number, targetSel?: string, filterVal?: string, navigate = true) {
-    playNoteHz(freq, 1.55, 0, 0.085);
-    setNoteActive(noteId, 850);
-
-    if (navigate) {
-      if (filterVal) {
-        window.dispatchEvent(new CustomEvent("portfolio:filter-work", { detail: filterVal }));
+    function getAudioCtx(): AudioContext | null {
+      if (!win.__staffAudioCtx) {
+        const AC =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AC) win.__staffAudioCtx = new AC();
       }
-      if (targetSel) {
-        const el = document.querySelector(targetSel);
-        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (win.__staffAudioCtx && win.__staffAudioCtx.state === "suspended") {
+        win.__staffAudioCtx.resume().catch(() => {});
       }
+      return win.__staffAudioCtx ?? null;
     }
-  }
 
-  svgNotes.forEach((g) => {
-    const id = g.dataset.noteId ?? "";
-    const freq = Number(g.dataset.freq);
-    const target = g.dataset.target;
-    const filter = g.dataset.filter;
+    /** Warm vocal-inspired harmonic synth tone tuned to the exact staff pitch in Hz. */
+    function playNoteHz(freq: number, duration = 1.65, delay = 0, peakGain = 0.085) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
 
-    g.addEventListener("click", () => triggerNote(id, freq, target, filter, true));
-    g.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        triggerNote(id, freq, target, filter, true);
+      const now = ctx.currentTime + delay;
+      const fundamental = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const harmonicGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const env = ctx.createGain();
+
+      fundamental.type = "sine";
+      fundamental.frequency.setValueAtTime(freq, now);
+
+      harmonic.type = "triangle";
+      harmonic.frequency.setValueAtTime(freq * 2, now);
+      harmonicGain.gain.setValueAtTime(0.11, now);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1450, now);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.exponentialRampToValueAtTime(peakGain, now + 0.075);
+      env.gain.exponentialRampToValueAtTime(peakGain * 0.55, now + duration * 0.45);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      fundamental.connect(filter);
+      harmonic.connect(harmonicGain);
+      harmonicGain.connect(filter);
+      filter.connect(env);
+      env.connect(ctx.destination);
+
+      fundamental.start(now);
+      harmonic.start(now);
+      fundamental.stop(now + duration + 0.05);
+      harmonic.stop(now + duration + 0.05);
+    }
+
+    function initInteractiveStaff() {
+      const canvas = document.getElementById("staffCanvas");
+      if (!canvas || canvas.dataset.bound === "1") return;
+      canvas.dataset.bound = "1";
+
+      const svgNotes = Array.from(canvas.querySelectorAll<SVGGElement>(".svg-note"));
+      const labelBtns = Array.from(canvas.querySelectorAll<HTMLButtonElement>(".staff-label-btn"));
+      const arpeggioBtn = document.getElementById("arpeggioBtn");
+
+      function setNoteActive(noteId: string, duration = 900) {
+        svgNotes.forEach((n) => n.classList.toggle("active", n.dataset.noteId === noteId));
+        labelBtns.forEach((b) => b.classList.toggle("active", b.dataset.noteTrigger === noteId));
+        canvas?.classList.add("ringing");
+        window.setTimeout(() => {
+          canvas?.classList.remove("ringing");
+        }, duration);
       }
-    });
-    g.addEventListener("mouseenter", () => {
-      labelBtns.forEach((b) => b.classList.toggle("hovered", b.dataset.noteTrigger === id));
-    });
-    g.addEventListener("mouseleave", () => {
-      labelBtns.forEach((b) => b.classList.remove("hovered"));
-    });
-  });
 
-  labelBtns.forEach((btn) => {
-    const id = btn.dataset.noteTrigger ?? "";
-    const freq = Number(btn.dataset.freq);
-    const target = btn.dataset.target;
-    const filter = btn.dataset.filter;
+      function triggerNote(
+        noteId: string,
+        freq: number,
+        targetSel?: string,
+        filterVal?: string,
+        navigate = true
+      ) {
+        playNoteHz(freq, 1.55, 0, 0.085);
+        setNoteActive(noteId, 850);
 
-    btn.addEventListener("click", () => triggerNote(id, freq, target, filter, true));
-    btn.addEventListener("mouseenter", () => {
-      svgNotes.forEach((n) => n.classList.toggle("hovered", n.dataset.noteId === id));
-    });
-    btn.addEventListener("mouseleave", () => {
-      svgNotes.forEach((n) => n.classList.remove("hovered"));
-    });
-  });
+        if (navigate) {
+          if (filterVal) {
+            window.dispatchEvent(new CustomEvent("portfolio:filter-work", { detail: filterVal }));
+          }
+          if (targetSel) {
+            if (win.__staffScrollTimer) window.clearTimeout(win.__staffScrollTimer);
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const delayMs = reduced ? 0 : 220;
+            win.__staffScrollTimer = window.setTimeout(() => {
+              const el = document.querySelector(targetSel);
+              el?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+            }, delayMs);
+          }
+        }
+      }
 
-  arpeggioBtn?.addEventListener("click", () => {
-    canvas?.classList.add("ringing");
-    svgNotes.forEach((g, idx) => {
-      const id = g.dataset.noteId ?? "";
-      const freq = Number(g.dataset.freq);
-      playNoteHz(freq, 2.2, idx * 0.14, 0.058);
-      window.setTimeout(() => {
-        g.classList.add("active");
-        labelBtns.find((b) => b.dataset.noteTrigger === id)?.classList.add("active");
-      }, idx * 140);
-      window.setTimeout(() => {
-        g.classList.remove("active");
-        labelBtns.find((b) => b.dataset.noteTrigger === id)?.classList.remove("active");
-      }, 1700 + idx * 110);
-    });
-    window.setTimeout(() => canvas?.classList.remove("ringing"), 2150);
-  });
+      svgNotes.forEach((g) => {
+        const id = g.dataset.noteId ?? "";
+        const freq = Number(g.dataset.freq);
+        const target = g.dataset.target;
+        const filter = g.dataset.filter;
+
+        g.addEventListener("click", () => triggerNote(id, freq, target, filter, true));
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            triggerNote(id, freq, target, filter, true);
+          }
+        });
+        g.addEventListener("mouseenter", () => {
+          labelBtns.forEach((b) => b.classList.toggle("hovered", b.dataset.noteTrigger === id));
+        });
+        g.addEventListener("mouseleave", () => {
+          labelBtns.forEach((b) => b.classList.remove("hovered"));
+        });
+      });
+
+      labelBtns.forEach((btn) => {
+        const id = btn.dataset.noteTrigger ?? "";
+        const freq = Number(btn.dataset.freq);
+        const target = btn.dataset.target;
+        const filter = btn.dataset.filter;
+
+        btn.addEventListener("click", () => triggerNote(id, freq, target, filter, true));
+        btn.addEventListener("mouseenter", () => {
+          svgNotes.forEach((n) => n.classList.toggle("hovered", n.dataset.noteId === id));
+        });
+        btn.addEventListener("mouseleave", () => {
+          svgNotes.forEach((n) => n.classList.remove("hovered"));
+        });
+      });
+
+      arpeggioBtn?.addEventListener("click", () => {
+        canvas?.classList.add("ringing");
+        svgNotes.forEach((g, idx) => {
+          const id = g.dataset.noteId ?? "";
+          const freq = Number(g.dataset.freq);
+          playNoteHz(freq, 2.2, idx * 0.14, 0.058);
+          window.setTimeout(() => {
+            g.classList.add("active");
+            labelBtns.find((b) => b.dataset.noteTrigger === id)?.classList.add("active");
+          }, idx * 140);
+          window.setTimeout(() => {
+            g.classList.remove("active");
+            labelBtns.find((b) => b.dataset.noteTrigger === id)?.classList.remove("active");
+          }, 1700 + idx * 110);
+        });
+        window.setTimeout(() => canvas?.classList.remove("ringing"), 2150);
+      });
+    }
+
+    if (!win.__interactiveStaffBound) {
+      win.__interactiveStaffBound = true;
+      document.addEventListener("astro:page-load", initInteractiveStaff);
+    }
+    initInteractiveStaff();
+  })();
 </script>
 
 <style>

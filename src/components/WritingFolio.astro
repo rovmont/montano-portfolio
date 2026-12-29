@@ -126,20 +126,29 @@ function getOpeningExcerpt(post: CreativePost): string {
 </section>
 
 <script>
-  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-folio-item]"));
+  (() => {
+    const win = window as unknown as { __writingFolioBound?: boolean };
 
-  items.forEach((item) => {
-    const trigger = item.querySelector<HTMLButtonElement>(".folio-trigger");
-    trigger?.addEventListener("click", () => {
-      const willOpen = !item.classList.contains("open");
-      // Keep the repertoire tidy: expand clicked piece inline and close others
-      items.forEach((other) => {
-        const open = other === item && willOpen;
-        other.classList.toggle("open", open);
-        other.querySelector(".folio-trigger")?.setAttribute("aria-expanded", String(open));
+    function initWritingFolio() {
+      const items = Array.from(document.querySelectorAll<HTMLElement>("[data-folio-item]"));
+      items.forEach((item) => {
+        const trigger = item.querySelector<HTMLButtonElement>(".folio-trigger");
+        if (!trigger || trigger.dataset.bound === "1") return;
+        trigger.dataset.bound = "1";
+
+        trigger.addEventListener("click", () => {
+          const isOpen = item.classList.toggle("open");
+          trigger.setAttribute("aria-expanded", String(isOpen));
+        });
       });
-    });
-  });
+    }
+
+    if (!win.__writingFolioBound) {
+      win.__writingFolioBound = true;
+      document.addEventListener("astro:page-load", initWritingFolio);
+    }
+    initWritingFolio();
+  })();
 </script>
 
 <style>
@@ -274,11 +283,18 @@ function getOpeningExcerpt(post: CreativePost): string {
     border-radius: 999px;
     background: var(--green-soft);
     color: var(--green-strong);
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
   }
 
   .folio-kind-chip.essay {
     background: var(--blue-soft);
     color: var(--blue-strong);
+  }
+
+  .folio-item.open .folio-kind-chip {
+    opacity: 0;
+    transform: scale(0.92);
+    pointer-events: none;
   }
 
   .folio-year {

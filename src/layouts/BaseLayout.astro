@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from "astro:transitions";
 import SiteNav from "../components/SiteNav.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import AmbientFireworks from "../components/AmbientFireworks.astro";
@@ -26,6 +27,7 @@ const fontUrl = withBase("/fonts/newsreader-latin.woff2");
     <link rel="icon" type="image/svg+xml" href={withBase("/favicon.svg")} />
     <link rel="preload" href={fontUrl} as="font" type="font/woff2" crossorigin />
     <title>{fullTitle}</title>
+    <ClientRouter />
     <style set:html={`
       @font-face {
         font-family: "Newsreader";
@@ -37,22 +39,30 @@ const fontUrl = withBase("/fonts/newsreader-latin.woff2");
     `} />
     <script is:inline>
       (() => {
-        try {
-          const saved = localStorage.getItem("score-theme");
-          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          const theme = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
-          document.documentElement.setAttribute("data-theme", theme);
-        } catch {
-          document.documentElement.setAttribute("data-theme", "light");
+        const applyTheme = () => {
+          try {
+            const saved = localStorage.getItem("score-theme");
+            const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            const theme =
+              saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
+            document.documentElement.setAttribute("data-theme", theme);
+          } catch {
+            document.documentElement.setAttribute("data-theme", "light");
+          }
+        };
+        applyTheme();
+        if (!window.__scoreThemeSwapBound) {
+          window.__scoreThemeSwapBound = true;
+          document.addEventListener("astro:after-swap", applyTheme);
         }
       })();
     </script>
   </head>
   <body>
-    <AmbientFireworks />
+    <AmbientFireworks transition:persist="ambient-canvas" />
     <div class="page-shell">
-      <SiteNav />
-      <main class="page-main">
+      <SiteNav transition:persist="site-dock" />
+      <main class="page-main" transition:name="page-content">
         <slot />
       </main>
       <SiteFooter />

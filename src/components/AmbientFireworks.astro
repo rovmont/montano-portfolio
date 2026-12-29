@@ -19,10 +19,13 @@
 
 <script>
   (() => {
+    const win = window as unknown as { __ambientFireworksBound?: boolean };
+    if (win.__ambientFireworksBound) return;
     const canvas = document.getElementById("ambientFireworks") as HTMLCanvasElement | null;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    win.__ambientFireworksBound = true;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const DESKTOP_BREAKPOINT = 960;

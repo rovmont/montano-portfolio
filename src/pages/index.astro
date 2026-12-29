@@ -50,11 +50,12 @@ const featuredWork = featuredIds
       </div>
 
       <div class="work-controls">
-        <div class="filter-row" role="tablist" aria-label="Filter selected work">
-          <button class="pill-btn active" type="button" data-work-filter="all">All</button>
-          <button class="pill-btn" type="button" data-work-filter="systems">Systems</button>
-          <button class="pill-btn" type="button" data-work-filter="research">Research</button>
-          <button class="pill-btn" type="button" data-work-filter="community">Community</button>
+        <div class="filter-row filter-track" id="homeWorkFilterTrack" role="tablist" aria-label="Filter selected work">
+          <span class="filter-indicator" aria-hidden="true"></span>
+          <button class="pill-btn active" type="button" role="tab" aria-selected="true" data-work-filter="all">All</button>
+          <button class="pill-btn" type="button" role="tab" aria-selected="false" data-work-filter="systems">Systems</button>
+          <button class="pill-btn" type="button" role="tab" aria-selected="false" data-work-filter="research">Research</button>
+          <button class="pill-btn" type="button" role="tab" aria-selected="false" data-work-filter="community">Community</button>
         </div>
 
         <div class="carousel-arrows" aria-label="Scroll selected work">
@@ -96,106 +97,171 @@ const featuredWork = featuredIds
 </BaseLayout>
 
 <script>
-  const strip = document.getElementById("workStrip");
-  const dotsWrap = document.getElementById("workDots");
-  const prevBtn = document.getElementById("workPrevBtn") as HTMLButtonElement | null;
-  const nextBtn = document.getElementById("workNextBtn") as HTMLButtonElement | null;
-  const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-work-filter]"));
-  const cards = Array.from(document.querySelectorAll<HTMLElement>("#workStrip .work-card"));
+  (() => {
+    const win = window as unknown as {
+      __homeWorkGlobalBound?: boolean;
+      __homeWorkApply?: ((group: string) => void) | null;
+      __homeWorkResize?: (() => void) | null;
+    };
 
-  function visibleCards(): HTMLElement[] {
-    return cards.filter((c) => c.style.display !== "none");
-  }
-
-  function rebuildDots() {
-    if (!dotsWrap || !strip) return;
-    const vis = visibleCards();
-    dotsWrap.innerHTML = "";
-    dotsWrap.hidden = vis.length <= 1;
-    vis.forEach((card, idx) => {
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "carousel-dot" + (idx === 0 ? " active" : "");
-      dot.setAttribute("role", "tab");
-      dot.setAttribute("aria-label", `Show ${card.dataset.title ?? `project ${idx + 1}`}`);
-      dot.setAttribute("aria-selected", String(idx === 0));
-      dot.addEventListener("click", () => {
-        const left = card.offsetLeft - 20;
-        strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
-      });
-      dotsWrap.appendChild(dot);
-    });
-  }
-
-  function syncActiveDot() {
-    if (!dotsWrap || !strip) return;
-    const vis = visibleCards();
-    const dots = Array.from(dotsWrap.querySelectorAll<HTMLButtonElement>(".carousel-dot"));
-    if (!vis.length || !dots.length) return;
-    const scrollCenter = strip.scrollLeft + strip.clientWidth * 0.35;
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    vis.forEach((card, idx) => {
-      const dist = Math.abs(card.offsetLeft - scrollCenter);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = idx;
+    function initHomeWork() {
+      const strip = document.getElementById("workStrip");
+      const track = document.getElementById("homeWorkFilterTrack");
+      if (!strip || !track) {
+        win.__homeWorkApply = null;
+        win.__homeWorkResize = null;
+        return;
       }
-    });
-    dots.forEach((d, idx) => {
-      const active = idx === bestIdx;
-      d.classList.toggle("active", active);
-      d.setAttribute("aria-selected", String(active));
-    });
-  }
+      if (strip.dataset.bound === "1") return;
+      strip.dataset.bound = "1";
 
-  function syncArrows() {
-    if (!strip || !prevBtn || !nextBtn) return;
-    const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
-    prevBtn.disabled = strip.scrollLeft <= 4;
-    nextBtn.disabled = strip.scrollLeft >= maxScroll - 4;
-    syncActiveDot();
-  }
+      const dotsWrap = document.getElementById("workDots");
+      const prevBtn = document.getElementById("workPrevBtn") as HTMLButtonElement | null;
+      const nextBtn = document.getElementById("workNextBtn") as HTMLButtonElement | null;
+      const indicator = track.querySelector<HTMLElement>(".filter-indicator");
+      const filterBtns = Array.from(track.querySelectorAll<HTMLButtonElement>("[data-work-filter]"));
+      const cards = Array.from(strip.querySelectorAll<HTMLElement>(".work-card"));
 
-  function applyWorkFilter(group: string) {
-    filterBtns.forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.workFilter === group);
-    });
-    let visibleCount = 0;
-    cards.forEach((card) => {
-      const show = group === "all" || card.dataset.group === group;
-      card.style.display = show ? "" : "none";
-      if (show) visibleCount += 1;
-    });
-    strip?.classList.toggle("is-centered", visibleCount <= 2);
-    rebuildDots();
-    if (strip) strip.scrollTo({ left: 0, behavior: "smooth" });
-    window.requestAnimationFrame(syncArrows);
-  }
+      function positionIndicator(instant = false) {
+        const active = track?.querySelector<HTMLButtonElement>("[data-work-filter].active");
+        if (!indicator || !active || !track) return;
+        if (instant) indicator.style.transition = "none";
+        indicator.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+        indicator.style.width = `${active.offsetWidth}px`;
+        indicator.style.height = `${active.offsetHeight}px`;
+        track.classList.add("has-indicator");
+        if (instant) {
+          void indicator.offsetWidth;
+          indicator.style.transition = "";
+        }
+      }
 
-  filterBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyWorkFilter(btn.dataset.workFilter ?? "all");
-    });
-  });
+      function visibleCards(): HTMLElement[] {
+        return cards.filter((c) => c.style.display !== "none");
+      }
 
-  prevBtn?.addEventListener("click", () => {
-    strip?.scrollBy({ left: -360, behavior: "smooth" });
-  });
+      function rebuildDots() {
+        if (!dotsWrap || !strip) return;
+        const vis = visibleCards();
+        dotsWrap.innerHTML = "";
+        dotsWrap.hidden = vis.length <= 1;
+        vis.forEach((card, idx) => {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = "carousel-dot" + (idx === 0 ? " active" : "");
+          dot.setAttribute("role", "tab");
+          dot.setAttribute("aria-label", `Show ${card.dataset.title ?? `project ${idx + 1}`}`);
+          dot.setAttribute("aria-selected", String(idx === 0));
+          dot.addEventListener("click", () => {
+            const left = card.offsetLeft - 20;
+            strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+          });
+          dotsWrap.appendChild(dot);
+        });
+      }
 
-  nextBtn?.addEventListener("click", () => {
-    strip?.scrollBy({ left: 360, behavior: "smooth" });
-  });
+      function syncActiveDot() {
+        if (!dotsWrap || !strip) return;
+        const vis = visibleCards();
+        const dots = Array.from(dotsWrap.querySelectorAll<HTMLButtonElement>(".carousel-dot"));
+        if (!vis.length || !dots.length) return;
+        const scrollCenter = strip.scrollLeft + strip.clientWidth * 0.35;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        vis.forEach((card, idx) => {
+          const dist = Math.abs(card.offsetLeft - scrollCenter);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = idx;
+          }
+        });
+        dots.forEach((d, idx) => {
+          const active = idx === bestIdx;
+          d.classList.toggle("active", active);
+          d.setAttribute("aria-selected", String(active));
+        });
+      }
 
-  strip?.addEventListener("scroll", syncArrows, { passive: true });
-  window.addEventListener("resize", syncArrows, { passive: true });
-  rebuildDots();
-  syncArrows();
+      function syncArrows() {
+        if (!strip || !prevBtn || !nextBtn) return;
+        const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+        prevBtn.disabled = strip.scrollLeft <= 4;
+        nextBtn.disabled = strip.scrollLeft >= maxScroll - 4;
+        syncActiveDot();
+      }
 
-  window.addEventListener("portfolio:filter-work", (e) => {
-    const group = (e as CustomEvent<string>).detail;
-    if (group) applyWorkFilter(group);
-  });
+      function applyWorkFilter(group: string, animate = true) {
+        filterBtns.forEach((btn) => {
+          const isActive = btn.dataset.workFilter === group;
+          btn.classList.toggle("active", isActive);
+          btn.setAttribute("aria-selected", String(isActive));
+        });
+        positionIndicator(false);
+
+        let visibleCount = 0;
+        cards.forEach((card) => {
+          const show = group === "all" || card.dataset.group === group;
+          card.style.display = show ? "" : "none";
+          if (show) {
+            visibleCount += 1;
+            if (animate) {
+              card.classList.remove("filter-reveal");
+              void card.offsetWidth;
+              card.classList.add("filter-reveal");
+            }
+          }
+        });
+        strip?.classList.toggle("is-centered", visibleCount <= 2);
+        rebuildDots();
+        if (strip) strip.scrollTo({ left: 0, behavior: "smooth" });
+        window.requestAnimationFrame(syncArrows);
+      }
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyWorkFilter(btn.dataset.workFilter ?? "all", true);
+        });
+      });
+
+      prevBtn?.addEventListener("click", () => {
+        strip.scrollBy({ left: -360, behavior: "smooth" });
+      });
+
+      nextBtn?.addEventListener("click", () => {
+        strip.scrollBy({ left: 360, behavior: "smooth" });
+      });
+
+      strip.addEventListener("scroll", syncArrows, { passive: true });
+
+      win.__homeWorkApply = (g: string) => applyWorkFilter(g, true);
+      win.__homeWorkResize = () => {
+        positionIndicator(true);
+        syncArrows();
+      };
+
+      rebuildDots();
+      syncArrows();
+      requestAnimationFrame(() => positionIndicator(true));
+    }
+
+    if (!win.__homeWorkGlobalBound) {
+      win.__homeWorkGlobalBound = true;
+      window.addEventListener(
+        "resize",
+        () => {
+          win.__homeWorkResize?.();
+        },
+        { passive: true }
+      );
+      window.addEventListener("portfolio:filter-work", (e) => {
+        const group = (e as CustomEvent<string>).detail;
+        if (group) win.__homeWorkApply?.(group);
+      });
+      document.addEventListener("astro:page-load", initHomeWork);
+    }
+
+    initHomeWork();
+  })();
 </script>
 
 <style>
@@ -238,10 +304,7 @@ const featuredWork = featuredIds
   }
 
   .filter-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    max-width: 100%;
   }
 
   .carousel-arrows {

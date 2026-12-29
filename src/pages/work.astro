@@ -21,11 +21,12 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
       A closer look at what I have built, studied, and helped run across software technology, data science, and choral production.
     </p>
 
-    <div class="filter-bar" role="tablist" aria-label="Filter work by category">
-      <button class="pill-btn active" type="button" data-cat-filter="all">All</button>
+    <div class="filter-bar filter-track" id="workFilterTrack" role="tablist" aria-label="Filter work by category">
+      <span class="filter-indicator" aria-hidden="true"></span>
+      <button class="pill-btn active" type="button" role="tab" aria-selected="true" data-cat-filter="all">All</button>
       {
         visibleCategories.map((cat) => (
-          <button class="pill-btn" type="button" data-cat-filter={cat.id}>
+          <button class="pill-btn" type="button" role="tab" aria-selected="false" data-cat-filter={cat.id}>
             {cat.label}
           </button>
         ))
@@ -75,18 +76,73 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
 </BaseLayout>
 
 <script>
-  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-cat-filter]"));
-  const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-cat-section]"));
+  (() => {
+    const win = window as unknown as {
+      __workArchiveGlobalBound?: boolean;
+      __workArchiveResize?: (() => void) | null;
+    };
 
-  btns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const cat = btn.dataset.catFilter ?? "all";
-      btns.forEach((b) => b.classList.toggle("active", b === btn));
-      sections.forEach((sec) => {
-        sec.style.display = cat === "all" || sec.dataset.catSection === cat ? "" : "none";
+    function initWorkArchive() {
+      const track = document.getElementById("workFilterTrack");
+      if (!track) {
+        win.__workArchiveResize = null;
+        return;
+      }
+      if (track.dataset.bound === "1") return;
+      track.dataset.bound = "1";
+
+      const indicator = track.querySelector<HTMLElement>(".filter-indicator");
+      const btns = Array.from(track.querySelectorAll<HTMLButtonElement>("[data-cat-filter]"));
+      const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-cat-section]"));
+
+      function positionIndicator(instant = false) {
+        const active = track?.querySelector<HTMLButtonElement>("[data-cat-filter].active");
+        if (!indicator || !active || !track) return;
+        if (instant) indicator.style.transition = "none";
+        indicator.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+        indicator.style.width = `${active.offsetWidth}px`;
+        indicator.style.height = `${active.offsetHeight}px`;
+        track.classList.add("has-indicator");
+        if (instant) {
+          void indicator.offsetWidth;
+          indicator.style.transition = "";
+        }
+      }
+
+      btns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cat = btn.dataset.catFilter ?? "all";
+          btns.forEach((b) => {
+            const isActive = b === btn;
+            b.classList.toggle("active", isActive);
+            b.setAttribute("aria-selected", String(isActive));
+          });
+          positionIndicator(false);
+
+          sections.forEach((sec) => {
+            const show = cat === "all" || sec.dataset.catSection === cat;
+            sec.style.display = show ? "" : "none";
+            if (show) {
+              sec.classList.remove("filter-reveal");
+              void sec.offsetWidth;
+              sec.classList.add("filter-reveal");
+            }
+          });
+        });
       });
-    });
-  });
+
+      win.__workArchiveResize = () => positionIndicator(true);
+      requestAnimationFrame(() => positionIndicator(true));
+    }
+
+    if (!win.__workArchiveGlobalBound) {
+      win.__workArchiveGlobalBound = true;
+      window.addEventListener("resize", () => win.__workArchiveResize?.(), { passive: true });
+      document.addEventListener("astro:page-load", initWorkArchive);
+    }
+
+    initWorkArchive();
+  })();
 </script>
 
 <style>
@@ -108,9 +164,7 @@ const rehearsalLetters = ["A", "B", "C", "D", "E"];
   }
 
   .filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    max-width: 100%;
   }
 
   .work-sections {

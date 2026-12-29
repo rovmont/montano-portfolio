@@ -67,33 +67,63 @@ const year = new Date().getFullYear();
 </footer>
 
 <script>
-  const copyBtn = document.getElementById("copyEmailBtn");
-  const copyFeedback = document.getElementById("copyFeedback");
-  const topBtn = document.getElementById("backToTopBtn");
-  const fwBtn = document.getElementById("fireworksToggleBtn");
+  (() => {
+    const win = window as unknown as { __footerState?: { fwOn: boolean; bound?: boolean } };
+    if (!win.__footerState) win.__footerState = { fwOn: true };
 
-  copyBtn?.addEventListener("click", () => {
-    const email = copyBtn.getAttribute("data-email") ?? "";
-    if (!email) return;
-    navigator.clipboard?.writeText(email).catch(() => {});
-    copyFeedback?.classList.add("show");
-    window.setTimeout(() => copyFeedback?.classList.remove("show"), 1600);
-  });
+    function syncFwButton() {
+      const fwBtn = document.getElementById("fireworksToggleBtn");
+      const on = win.__footerState!.fwOn;
+      fwBtn?.setAttribute("aria-pressed", String(on));
+      fwBtn?.setAttribute("aria-label", on ? "Pause ambient fireworks" : "Resume ambient fireworks");
+      fwBtn?.classList.toggle("paused", !on);
+    }
 
-  topBtn?.addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+    function bindFooter() {
+      const copyBtn = document.getElementById("copyEmailBtn");
+      const copyFeedback = document.getElementById("copyFeedback");
+      const topBtn = document.getElementById("backToTopBtn");
+      const fwBtn = document.getElementById("fireworksToggleBtn");
 
-  fwBtn?.addEventListener("click", () => {
-    window.dispatchEvent(new CustomEvent("portfolio:toggle-fireworks"));
-  });
+      if (copyBtn && !copyBtn.dataset.bound) {
+        copyBtn.dataset.bound = "1";
+        copyBtn.addEventListener("click", () => {
+          const email = copyBtn.getAttribute("data-email") ?? "";
+          if (!email) return;
+          navigator.clipboard?.writeText(email).catch(() => {});
+          copyFeedback?.classList.add("show");
+          window.setTimeout(() => copyFeedback?.classList.remove("show"), 1600);
+        });
+      }
 
-  window.addEventListener("portfolio:fireworks-state", (e) => {
-    const on = Boolean((e as CustomEvent<boolean>).detail);
-    fwBtn?.setAttribute("aria-pressed", String(on));
-    fwBtn?.setAttribute("aria-label", on ? "Pause ambient fireworks" : "Resume ambient fireworks");
-    fwBtn?.classList.toggle("paused", !on);
-  });
+      if (topBtn && !topBtn.dataset.bound) {
+        topBtn.dataset.bound = "1";
+        topBtn.addEventListener("click", () => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+
+      if (fwBtn && !fwBtn.dataset.bound) {
+        fwBtn.dataset.bound = "1";
+        fwBtn.addEventListener("click", () => {
+          window.dispatchEvent(new CustomEvent("portfolio:toggle-fireworks"));
+        });
+      }
+
+      syncFwButton();
+    }
+
+    if (!win.__footerState.bound) {
+      win.__footerState.bound = true;
+      window.addEventListener("portfolio:fireworks-state", (e) => {
+        win.__footerState!.fwOn = Boolean((e as CustomEvent<boolean>).detail);
+        syncFwButton();
+      });
+      document.addEventListener("astro:page-load", bindFooter);
+    }
+
+    bindFooter();
+  })();
 </script>
 
 <style>

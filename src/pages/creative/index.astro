@@ -31,11 +31,12 @@ const posts = creativePosts.slice().reverse();
         <span class="rehearsal-mark" aria-hidden="true">A</span>
         <h2>Essays &amp; Prose</h2>
       </div>
-      <div class="filter-row" role="tablist" aria-label="Filter writing by kind">
-        <button class="pill-btn active" type="button" data-kind-filter="all">All</button>
-        <button class="pill-btn" type="button" data-kind-filter="essay">Essays</button>
-        <button class="pill-btn" type="button" data-kind-filter="prose">Prose</button>
-        <button class="pill-btn" type="button" data-kind-filter="anthology">Anthologies</button>
+      <div class="filter-row filter-track" id="creativeFilterTrack" role="tablist" aria-label="Filter writing by kind">
+        <span class="filter-indicator" aria-hidden="true"></span>
+        <button class="pill-btn active" type="button" role="tab" aria-selected="true" data-kind-filter="all">All</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-kind-filter="essay">Essays</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-kind-filter="prose">Prose</button>
+        <button class="pill-btn" type="button" role="tab" aria-selected="false" data-kind-filter="anthology">Anthologies</button>
       </div>
     </div>
 
@@ -46,18 +47,73 @@ const posts = creativePosts.slice().reverse();
 </BaseLayout>
 
 <script>
-  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-kind-filter]"));
-  const cards = Array.from(document.querySelectorAll<HTMLElement>("#postsStack [data-post-kind]"));
+  (() => {
+    const win = window as unknown as {
+      __creativeArchiveGlobalBound?: boolean;
+      __creativeArchiveResize?: (() => void) | null;
+    };
 
-  btns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const kind = btn.dataset.kindFilter ?? "all";
-      btns.forEach((b) => b.classList.toggle("active", b === btn));
-      cards.forEach((c) => {
-        c.style.display = kind === "all" || c.dataset.postKind === kind ? "" : "none";
+    function initCreativeArchive() {
+      const track = document.getElementById("creativeFilterTrack");
+      if (!track) {
+        win.__creativeArchiveResize = null;
+        return;
+      }
+      if (track.dataset.bound === "1") return;
+      track.dataset.bound = "1";
+
+      const indicator = track.querySelector<HTMLElement>(".filter-indicator");
+      const btns = Array.from(track.querySelectorAll<HTMLButtonElement>("[data-kind-filter]"));
+      const cards = Array.from(document.querySelectorAll<HTMLElement>("#postsStack [data-post-kind]"));
+
+      function positionIndicator(instant = false) {
+        const active = track?.querySelector<HTMLButtonElement>("[data-kind-filter].active");
+        if (!indicator || !active || !track) return;
+        if (instant) indicator.style.transition = "none";
+        indicator.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+        indicator.style.width = `${active.offsetWidth}px`;
+        indicator.style.height = `${active.offsetHeight}px`;
+        track.classList.add("has-indicator");
+        if (instant) {
+          void indicator.offsetWidth;
+          indicator.style.transition = "";
+        }
+      }
+
+      btns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const kind = btn.dataset.kindFilter ?? "all";
+          btns.forEach((b) => {
+            const isActive = b === btn;
+            b.classList.toggle("active", isActive);
+            b.setAttribute("aria-selected", String(isActive));
+          });
+          positionIndicator(false);
+
+          cards.forEach((c) => {
+            const show = kind === "all" || c.dataset.postKind === kind;
+            c.style.display = show ? "" : "none";
+            if (show) {
+              c.classList.remove("filter-reveal");
+              void c.offsetWidth;
+              c.classList.add("filter-reveal");
+            }
+          });
+        });
       });
-    });
-  });
+
+      win.__creativeArchiveResize = () => positionIndicator(true);
+      requestAnimationFrame(() => positionIndicator(true));
+    }
+
+    if (!win.__creativeArchiveGlobalBound) {
+      win.__creativeArchiveGlobalBound = true;
+      window.addEventListener("resize", () => win.__creativeArchiveResize?.(), { passive: true });
+      document.addEventListener("astro:page-load", initCreativeArchive);
+    }
+
+    initCreativeArchive();
+  })();
 </script>
 
 <style>
@@ -101,9 +157,7 @@ const posts = creativePosts.slice().reverse();
   }
 
   .filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    max-width: 100%;
   }
 
   .posts-stack {

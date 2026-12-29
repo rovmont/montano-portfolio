@@ -8,18 +8,21 @@ const homeTarget = normalizePath(withBase("/"));
 const isHome = current === homeTarget;
 
 const routes = [
-  { href: "/", label: "Home", icon: "house" as const, tone: "blue" as const, showOnHome: false },
-  { href: "/work", label: "Work", icon: "code" as const, tone: "blue" as const, showOnHome: true },
-  { href: "/creative", label: "Creative", icon: "feather" as const, tone: "green" as const, showOnHome: true },
+  { id: "home", href: "/", label: "Home", icon: "house" as const, tone: "blue" as const },
+  { id: "work", href: "/work", label: "Work", icon: "code" as const, tone: "blue" as const },
+  { id: "creative", href: "/creative", label: "Creative", icon: "feather" as const, tone: "green" as const },
 ];
 
 const track = profile.choralTrack;
 const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
 ---
 
-<header class="dock-shell" id="site-nav">
+<header class="dock-shell" id="site-nav" data-base={homeTarget}>
+  <!-- Soft top-edge scroll fade so scrolling content recedes cleanly behind the dock -->
+  <div class="dock-top-scrim" aria-hidden="true"></div>
+
   <nav class="dock" aria-label="Primary navigation">
-    <!-- Left: Ambient Choral Music Player Pill (placeholder ready for uploaded recording) -->
+    <!-- Left: Persistent Choral Music Player Pill -->
     <div class="player-pill" id="playerPill">
       <button
         class="player-play-btn"
@@ -47,31 +50,31 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
 
     <span class="dock-sep" aria-hidden="true"></span>
 
-    <!-- Center: Route Links (Home dynamically appears off homepage; labels expand on hover/active like peg) -->
-    <div class="dock-routes">
+    <!-- Center: Rock-steady labeled route links (Home appears dynamically on subpages) -->
+    <div class="dock-routes" id="dockRoutes">
       {
-        routes
-          .filter((r) => !isHome || r.showOnHome)
-          .map((link) => {
-            const target = normalizePath(withBase(link.href));
-            const active =
-              link.href === "/"
-                ? current === target
-                : current === target || current.startsWith(`${target}/`);
-            return (
-              <a
-                href={withBase(link.href)}
-                class:list={["dock-link", { active }]}
-                aria-current={active ? "page" : undefined}
-                title={link.label}
-              >
-                <Icon name={link.icon} tone={link.tone} />
-                <span class="dock-link-label">
-                  <span class="dock-link-label-inner">{link.label}</span>
-                </span>
-              </a>
-            );
-          })
+        routes.map((link) => {
+          const target = normalizePath(withBase(link.href));
+          const active =
+            link.href === "/"
+              ? current === target
+              : current === target || current.startsWith(`${target}/`);
+          const hiddenOnHome = link.id === "home" && isHome;
+          return (
+            <a
+              href={withBase(link.href)}
+              class:list={["dock-link", { active }]}
+              data-route-id={link.id}
+              data-route-target={target}
+              aria-current={active ? "page" : undefined}
+              hidden={hiddenOnHome}
+              title={link.label}
+            >
+              <Icon name={link.icon} tone={link.tone} />
+              <span class="dock-link-text">{link.label}</span>
+            </a>
+          );
+        })
       }
     </div>
 
@@ -157,136 +160,203 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
 </header>
 
 <script>
-  const root = document.documentElement;
-  const themeToggle = document.getElementById("themeToggle");
+  (() => {
+    const win = window as unknown as { __siteDockBound?: boolean };
 
-  function syncThemeLabel() {
-    const isDark = root.getAttribute("data-theme") === "dark";
-    themeToggle?.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
-  }
-  syncThemeLabel();
+    function normalize(pathname: string): string {
+      if (!pathname || pathname === "/") return "/";
+      return pathname.replace(/\/$/, "") || "/";
+    }
 
-  themeToggle?.addEventListener("click", () => {
-    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("score-theme", next);
-    } catch {}
+    function syncActiveRoutes() {
+      const header = document.getElementById("site-nav");
+      const base = normalize(header?.dataset.base ?? "/");
+      const current = normalize(window.location.pathname);
+      const isHome = current === base;
+
+      document.querySelectorAll<HTMLAnchorElement>("#dockRoutes .dock-link").forEach((link) => {
+        const id = link.dataset.routeId;
+        const target = normalize(link.dataset.routeTarget ?? "/");
+        if (id === "home") {
+          link.hidden = isHome;
+        }
+        const active =
+          id === "home"
+            ? current === target
+            : current === target || current.startsWith(`${target}/`);
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+
+      // Close player popover on route navigation
+      const popover = document.getElementById("playerPopover");
+      const expandBtn = document.getElementById("playerExpandBtn");
+      popover?.classList.remove("open");
+      expandBtn?.setAttribute("aria-expanded", "false");
+    }
+
+    function syncThemeLabel() {
+      const themeToggle = document.getElementById("themeToggle");
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      themeToggle?.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+    }
+
+    if (!win.__siteDockBound) {
+      win.__siteDockBound = true;
+
+      const themeToggle = document.getElementById("themeToggle");
+      const playerPill = document.getElementById("playerPill");
+      const playerExpandBtn = document.getElementById("playerExpandBtn");
+      const playerPopover = document.getElementById("playerPopover");
+      const dockPlayBtn = document.getElementById("dockPlayBtn");
+      const drawerPlayBtn = document.getElementById("drawerPlayBtn");
+      const audio = document.getElementById("choralAudio") as HTMLAudioElement | null;
+      const scrubber = document.getElementById("audioScrubber") as HTMLInputElement | null;
+      const currentEl = document.getElementById("audioCurrent");
+      const durationEl = document.getElementById("audioDuration");
+      const statusEl = document.getElementById("playerStatus");
+
+      themeToggle?.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        try {
+          localStorage.setItem("score-theme", next);
+        } catch {}
+        syncThemeLabel();
+      });
+
+      function setDrawerOpen(open: boolean) {
+        playerPopover?.classList.toggle("open", open);
+        playerExpandBtn?.setAttribute("aria-expanded", String(open));
+      }
+
+      playerExpandBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setDrawerOpen(!playerPopover?.classList.contains("open"));
+      });
+
+      document.addEventListener("click", (e) => {
+        const target = e.target as Node;
+        if (
+          playerPopover?.classList.contains("open") &&
+          !playerPopover.contains(target) &&
+          !playerPill?.contains(target)
+        ) {
+          setDrawerOpen(false);
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setDrawerOpen(false);
+      });
+
+      function formatTime(sec: number): string {
+        if (!Number.isFinite(sec) || sec < 0) return "0:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${s < 10 ? "0" : ""}${s}`;
+      }
+
+      function syncPlayState(playing: boolean) {
+        playerPill?.classList.toggle("is-playing", playing);
+        [dockPlayBtn, drawerPlayBtn].forEach((btn) => {
+          const playIcon = btn?.querySelector(".icon-play") as HTMLElement | null;
+          const pauseIcon = btn?.querySelector(".icon-pause") as HTMLElement | null;
+          if (playIcon) playIcon.hidden = playing;
+          if (pauseIcon) pauseIcon.hidden = !playing;
+        });
+      }
+
+      function togglePlayback(e: Event) {
+        e.stopPropagation();
+        if (!audio) {
+          setDrawerOpen(true);
+          if (statusEl) {
+            statusEl.textContent =
+              "Choral recording placeholder — upload an audio file to enable playback.";
+          }
+          return;
+        }
+        if (audio.paused) {
+          audio
+            .play()
+            .then(() => {
+              syncPlayState(true);
+              if (statusEl) statusEl.textContent = "Now playing";
+            })
+            .catch(() => {});
+        } else {
+          audio.pause();
+          syncPlayState(false);
+          if (statusEl) statusEl.textContent = "Paused";
+        }
+      }
+
+      dockPlayBtn?.addEventListener("click", togglePlayback);
+      drawerPlayBtn?.addEventListener("click", togglePlayback);
+
+      if (audio && scrubber) {
+        audio.addEventListener("loadedmetadata", () => {
+          if (durationEl) durationEl.textContent = formatTime(audio.duration);
+        });
+        audio.addEventListener("timeupdate", () => {
+          if (currentEl) currentEl.textContent = formatTime(audio.currentTime);
+          if (audio.duration) {
+            scrubber.value = String((audio.currentTime / audio.duration) * 100);
+          }
+        });
+        audio.addEventListener("ended", () => {
+          syncPlayState(false);
+          if (statusEl) statusEl.textContent = "Finished";
+        });
+        scrubber.addEventListener("input", () => {
+          if (audio.duration) {
+            audio.currentTime = (Number(scrubber.value) / 100) * audio.duration;
+          }
+        });
+      }
+
+      document.addEventListener("astro:page-load", () => {
+        syncActiveRoutes();
+        syncThemeLabel();
+      });
+    }
+
+    syncActiveRoutes();
     syncThemeLabel();
-  });
-
-  // Expandable Choral Music Player Drawer
-  const playerPill = document.getElementById("playerPill");
-  const playerExpandBtn = document.getElementById("playerExpandBtn");
-  const playerPopover = document.getElementById("playerPopover");
-  const dockPlayBtn = document.getElementById("dockPlayBtn");
-  const drawerPlayBtn = document.getElementById("drawerPlayBtn");
-  const audio = document.getElementById("choralAudio") as HTMLAudioElement | null;
-  const scrubber = document.getElementById("audioScrubber") as HTMLInputElement | null;
-  const currentEl = document.getElementById("audioCurrent");
-  const durationEl = document.getElementById("audioDuration");
-  const statusEl = document.getElementById("playerStatus");
-
-  function setDrawerOpen(open: boolean) {
-    playerPopover?.classList.toggle("open", open);
-    playerExpandBtn?.setAttribute("aria-expanded", String(open));
-  }
-
-  playerExpandBtn?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setDrawerOpen(!playerPopover?.classList.contains("open"));
-  });
-
-  document.addEventListener("click", (e) => {
-    const target = e.target as Node;
-    if (
-      playerPopover?.classList.contains("open") &&
-      !playerPopover.contains(target) &&
-      !playerPill?.contains(target)
-    ) {
-      setDrawerOpen(false);
-    }
-  });
-
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") setDrawerOpen(false);
-  });
-
-  function formatTime(sec: number): string {
-    if (!Number.isFinite(sec) || sec < 0) return "0:00";
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  }
-
-  function syncPlayState(playing: boolean) {
-    playerPill?.classList.toggle("is-playing", playing);
-    [dockPlayBtn, drawerPlayBtn].forEach((btn) => {
-      const playIcon = btn?.querySelector(".icon-play") as HTMLElement | null;
-      const pauseIcon = btn?.querySelector(".icon-pause") as HTMLElement | null;
-      if (playIcon) playIcon.hidden = playing;
-      if (pauseIcon) pauseIcon.hidden = !playing;
-    });
-  }
-
-  function togglePlayback(e: Event) {
-    e.stopPropagation();
-    if (!audio) {
-      // No audio uploaded yet — open the drawer cleanly so the visitor sees the placeholder & YouTube link
-      setDrawerOpen(true);
-      if (statusEl) {
-        statusEl.textContent = "Choral recording placeholder — upload an audio file to enable playback.";
-      }
-      return;
-    }
-    if (audio.paused) {
-      audio.play().then(() => {
-        syncPlayState(true);
-        if (statusEl) statusEl.textContent = "Now playing";
-      }).catch(() => {});
-    } else {
-      audio.pause();
-      syncPlayState(false);
-      if (statusEl) statusEl.textContent = "Paused";
-    }
-  }
-
-  dockPlayBtn?.addEventListener("click", togglePlayback);
-  drawerPlayBtn?.addEventListener("click", togglePlayback);
-
-  if (audio && scrubber) {
-    audio.addEventListener("loadedmetadata", () => {
-      if (durationEl) durationEl.textContent = formatTime(audio.duration);
-    });
-    audio.addEventListener("timeupdate", () => {
-      if (currentEl) currentEl.textContent = formatTime(audio.currentTime);
-      if (audio.duration) {
-        scrubber.value = String((audio.currentTime / audio.duration) * 100);
-      }
-    });
-    audio.addEventListener("ended", () => {
-      syncPlayState(false);
-      if (statusEl) statusEl.textContent = "Finished";
-    });
-    scrubber.addEventListener("input", () => {
-      if (audio.duration) {
-        audio.currentTime = (Number(scrubber.value) / 100) * audio.duration;
-      }
-    });
-  }
+  })();
 </script>
 
 <style>
   .dock-shell {
     position: fixed;
-    top: 16px;
+    top: 0;
     left: 0;
     right: 0;
     z-index: 100;
     display: flex;
     justify-content: center;
-    padding: 0 14px;
+    padding: 16px 12px 0;
     pointer-events: none;
+  }
+
+  /* Apple-style soft top scroll edge fade behind the floating dock */
+  .dock-top-scrim {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 86px;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 46%,
+      transparent 100%
+    );
+    transition: background 240ms var(--ease-out);
   }
 
   .dock {
@@ -334,8 +404,8 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
     border: 0;
     background: var(--surface);
     color: var(--green-strong);
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
@@ -358,7 +428,8 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
     font-family: var(--font-body);
     font-size: 0.82rem;
     font-weight: 500;
-    padding: 5px 9px 5px 7px;
+    padding: 6px 9px 6px 7px;
+    min-height: 34px;
     border-radius: 999px;
     cursor: pointer;
     display: inline-flex;
@@ -383,7 +454,7 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
     width: 2px;
     border-radius: 2px;
     background: var(--green);
-    opacity: 0.6;
+    opacity: 0.65;
   }
 
   .eq-bars span:nth-child(1) { height: 5px; }
@@ -408,7 +479,7 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
     to { transform: scaleY(1); }
   }
 
-  /* Route Links (jansencadorna.com-inspired expanding pill on hover/active) */
+  /* Rock-steady labeled route pills (zero horizontal layout jitter on hover) */
   .dock-routes {
     display: inline-flex;
     align-items: center;
@@ -418,49 +489,37 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
   .dock-link {
     display: inline-flex;
     align-items: center;
-    padding: 8px 10px;
+    gap: 6px;
+    padding: 8px 12px;
+    min-height: 36px;
     border-radius: 999px;
     color: var(--ink-secondary);
     font-size: 0.85rem;
     font-weight: 500;
     line-height: 1;
     position: relative;
+    white-space: nowrap;
     transition:
       background-color 170ms var(--ease-out),
       color 170ms var(--ease-out),
-      padding 200ms var(--ease-out),
       transform 140ms var(--ease-out);
   }
 
+  .dock-link[hidden] {
+    display: none;
+  }
+
   .dock-link :global(.ph-icon) {
-    font-size: 1.08rem;
+    font-size: 1.05rem;
   }
 
   .dock-link:active {
     transform: scale(0.97);
   }
 
-  .dock-link-label {
-    display: grid;
-    grid-template-columns: 0fr;
-    transition: grid-template-columns 220ms var(--ease-out), margin-left 220ms var(--ease-out);
-    margin-left: 0;
-  }
-
-  .dock-link-label-inner {
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
   .dock-link.active {
     color: var(--ink);
     background: var(--blue-soft);
-    padding-inline: 12px;
-  }
-
-  .dock-link.active .dock-link-label {
-    grid-template-columns: 1fr;
-    margin-left: 6px;
   }
 
   .dock-link.active::after {
@@ -648,17 +707,9 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .dock-link:hover,
-    .dock-link:focus-visible {
+    .dock-link:hover {
       background: var(--blue-soft);
       color: var(--ink);
-      padding-inline: 12px;
-    }
-
-    .dock-link:hover .dock-link-label,
-    .dock-link:focus-visible .dock-link-label {
-      grid-template-columns: 1fr;
-      margin-left: 6px;
     }
 
     .dock-icon-btn:hover {
@@ -674,34 +725,60 @@ const audioHref = track.audioSrc ? withBase(track.audioSrc) : "";
     }
   }
 
-  @media (max-width: 560px) {
-    .player-label {
-      max-width: 112px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .dock-link.active .dock-link-label {
-      grid-template-columns: 0fr;
-      margin-left: 0;
-    }
-
-    .dock-link.active {
-      padding-inline: 10px;
-    }
-  }
-
-  @media (max-width: 400px) {
+  /* Mobile: keep Work & Creative text labels legible by compacting the player pill to Play + EQ */
+  @media (max-width: 600px) {
     .player-label {
       display: none;
     }
 
     .player-expand-btn {
-      padding: 5px 8px 5px 5px;
+      padding: 6px 8px 6px 5px;
+    }
+
+    .dock-link {
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      gap: 5px;
+    }
+
+    .dock-link[data-route-id="home"] .dock-link-text {
+      display: none;
     }
 
     .dock-sep {
-      margin: 0 1px;
+      margin: 0 2px;
+    }
+  }
+
+  @media (max-width: 375px) {
+    .dock {
+      gap: 2px;
+      padding: 4px 5px;
+      max-width: calc(100vw - 16px);
+    }
+
+    .dock-play-btn {
+      width: 30px;
+      height: 30px;
+    }
+
+    .player-expand-btn {
+      padding: 5px 6px 5px 4px;
+    }
+
+    .dock-link {
+      padding: 7px 7px;
+      font-size: 0.78rem;
+      gap: 4px;
+    }
+
+    .dock-icon-btn {
+      width: 32px;
+      height: 32px;
+    }
+
+    .dock-sep {
+      display: none;
     }
   }
 </style>

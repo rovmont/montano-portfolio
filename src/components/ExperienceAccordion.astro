@@ -108,14 +108,28 @@ const rows = [
 </section>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>(".acc-trigger").forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      const item = trigger.closest(".acc-item");
-      if (!item) return;
-      const isOpen = item.classList.toggle("open");
-      trigger.setAttribute("aria-expanded", String(isOpen));
-    });
-  });
+  (() => {
+    const win = window as unknown as { __expAccordionBound?: boolean };
+
+    function initExperienceAccordion() {
+      document.querySelectorAll<HTMLButtonElement>(".acc-trigger").forEach((trigger) => {
+        if (trigger.dataset.bound === "1") return;
+        trigger.dataset.bound = "1";
+        trigger.addEventListener("click", () => {
+          const item = trigger.closest(".acc-item");
+          if (!item) return;
+          const isOpen = item.classList.toggle("open");
+          trigger.setAttribute("aria-expanded", String(isOpen));
+        });
+      });
+    }
+
+    if (!win.__expAccordionBound) {
+      win.__expAccordionBound = true;
+      document.addEventListener("astro:page-load", initExperienceAccordion);
+    }
+    initExperienceAccordion();
+  })();
 </script>
 
 <style>
